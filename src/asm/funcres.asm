@@ -79,12 +79,17 @@ oc_ok:  lda #$01
         plz
         ply
         plx
-oc_r:   rts
+oc_r:   clc
+        rts
 oc_err: plz
         ply
         plx
+        lda oa_bf                   ; beim Start (main): kein Assemblerlauf, also Fehler per Carry melden statt per ex_error
+        bne oc_bk
         lda #ERR_E900
         jmp ex_error
+oc_bk:  sec
+        rts
 ; oa_set: Quell- und Zielzeiger E2/E3 (je 32 Bit) aus der Tabelle oa_t ab Versatz A (0 oder 8) laden
 oa_set: tay
         ldx #$00
@@ -109,6 +114,7 @@ ocp_l:  lda [E2],z
         rts
 oa_t:   .byte $00, $e0, $04, $00, $00, $10, $78, $08      ; 0: Quelle $0004_E000, Ziel $0878_1000 (Platte -> Attic)
         .byte $00, $10, $78, $08, $00, $e0, $04, $00      ; 8: Quelle $0878_1000, Ziel $0004_E000 (Attic -> Overlay)
+oa_bf:  .byte 0                     ; 1: Aufruf aus main beim Start (Fehler per Carry)
 oa_ok:  .byte 0                     ; 1 = Overlay A steht bei $E000
 oa_att: .byte 0                     ; 1 = Kopie im Attic vorhanden
 oa_name: .byte "VC65A"

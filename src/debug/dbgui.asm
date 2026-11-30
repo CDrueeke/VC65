@@ -17,6 +17,7 @@
 ; Zellen am Dateiende: du_c Spalte, du_n Zaehler, du_a Adresse, du_t/du_u Hilfswerte, du_ln Zeilennummer, du_p Flags;
 ; dbg_mem (Startadresse der Speicheranzeige) und dbg_state (0 Start, 1 angehalten, 2 beendet) werden von dsess.asm gesetzt.
 ; =====================================================================================================================
+DBG_BAR = 14 | SELF                 ; umgekehrte Leiste wie COL_BAR der IDE (chrome.asm; hier eigen, weil die Testprogramme ohne Rahmen bauen)
 ; dui_row: A = Zeile loeschen (Zeichen bei DV_S, Farben ab $0FF8_1000), Spalte 0
 ; Aus: ET + 2/3 = Zeiger auf Zeichenbereich der Zeile, du_c = 0. Zeile = A * 80 (disp_row80 liefert den Versatz in disp_cur).
 dui_row:
@@ -102,6 +103,52 @@ dui_lbl:
         jsr dui_str
         pla
         jmp dui_hex2
+
+; dui_cf: Farbe A auf Y Zellen ab Spalte X der laufenden Zeile (disp_cur = Zeile * 80, gesetzt von dui_row bzw. disp_row80) setzen.
+; Farb-RAM: $0FF8_0000 + DV_COL + Versatz. Aendert A, X, Y, Z, E1..E3, du_t.
+dui_cf: sta du_t
+        clc
+        txa
+        adc disp_cur
+        sta E1
+        lda disp_cur + 1
+        adc #>DV_COL
+        sta E1 + 1
+        lda #$f8
+        sta E1 + 2
+        lda #$0f
+        sta E1 + 3
+        ldz #$00
+        lda du_t
+dcf_l:  sta [E1],z
+        inz
+        dey
+        bne dcf_l
+        rts
+
+; dui_paint: feste Farbfelder aus pt_tab (je 4 Byte: Zeile, Spalte, Laenge, Farbe; Ende = $FF) auftragen, spaeter genannte Felder liegen oben.
+dui_paint:
+        ldx #$00
+dpt_l:  stx du_u
+        lda pt_tab,x
+        cmp #$ff
+        beq dpt_e
+        jsr disp_row80              ; disp_cur = Zeile * 80
+        ldx du_u
+        lda pt_tab + 2,x
+        tay
+        lda pt_tab + 3,x
+        pha
+        lda pt_tab + 1,x
+        tax
+        pla
+        jsr dui_cf
+        lda du_u
+        clc
+        adc #$04
+        tax
+        bne dpt_l
+dpt_e:  rts
 
 ; dui_draw: das ganze Debuggerbild aufbauen (alle 25 Zeilen). Eingaben: kt_*, dbg_state, DBGSTK, dbg_stn, dbg_mem, Programmspeicher.
 dui_draw:
@@ -220,11 +267,21 @@ ud_ln:  lda du_n
         lda du_a + 1
         sta dsp + 1
         jsr dis_one                 ; -> dis_buf (Text), dis_len (Laenge)
-        lda du_n
+        lda #$20                    ; Marke in Spalte 0: > am PC, * an einem Haltepunkt (Haltepunkt gewinnt)
+        ldy du_n
         bne ud_nm
-        lda #$3e                    ; > am PC
-        bne ud_mk
-ud_nm:  lda #$20
+        lda #$3e
+ud_nm:  pha
+        lda du_a + 1
+        ldx du_a
+        jsr dbg_isbp                ; Carry = Haltepunkt des Anwenders an dieser Adresse
+        lda #$00
+        rol
+        sta du_b                    ; 1 = Haltepunkt (fuer die Farbe unten)
+        pla
+        ldy du_b
+        beq ud_mk
+        lda #$2a
 ud_mk:  jsr dui_ch
         lda du_a + 1
         ldx du_a
@@ -258,7 +315,41 @@ ud_bd:  lda #$20
         ldx #<dis_buf
         ldy #>dis_buf
         jsr dui_str
-        clc
+        lda du_n                    ; Farben der Zeile: PC-Zeile umgekehrt (ganze Zeile), sonst Adresse und Bytes gedaempft, Mnemonik hervorgehoben
+        bne ud_c2
+        lda #DBG_BAR
+        ldx #$00
+        ldy #80
+        jsr dui_cf
+        jmp ud_cx
+ud_c2:  lda du_b                    ; Haltepunkt: Stern rot
+        beq ud_c3
+        lda #COL_ERRL
+        ldx #$00
+        ldy #$01
+        jsr dui_cf
+ud_c3:  lda #COL_GUTTER
+        ldx #$01
+        ldy #$04
+        jsr dui_cf
+        lda #COL_GUTTER
+        ldx #$07
+        ldy #$0c
+        jsr dui_cf
+        ldx #$00                    ; Laenge der Mnemonik = Zeichen bis zum ersten Leerzeichen in dis_buf
+ud_ml:  lda dis_buf,x
+        beq ud_mf
+        cmp #$20
+        beq ud_mf
+        inx
+        bne ud_ml
+ud_mf:  txa
+        tay
+        beq ud_cx
+        lda #COL_MNEM
+        ldx #20
+        jsr dui_cf
+ud_cx:  clc
         lda du_a
         adc dis_len
         sta du_a
@@ -336,7 +427,8 @@ ud_m1:  inc du_n
         jsr dui_row
         ldx #<t_help
         ldy #>t_help
-        jmp dui_str
+        jsr dui_str
+        jmp dui_paint               ; feste Farbfelder (Leisten, Beschriftungen, Registerwerte) darueberlegen
 
 ; dui_source: Quelltextzeile zum PC aus der Zeilentabelle (Attic $0860_0000): "L nnnn: Text"
 ; Zeilentabelle (vom Assembler gebaut, lt_cnt Eintraege zu je 8 Byte, im Attic-RAM ab $LT_B3 LT_B2 0000 = $0860_0000):
@@ -574,6 +666,17 @@ t_z1:   .byte "L ", 0
 t_help: .byte "F1 Step  F3 Over  F5 Go  F7 End  V Program screen  Arrows: memory", 0
 t_flag: .byte "NV-BDIZC"            ; Flag-Buchstaben, Bit 7 zuerst
 t_fbit: .byte $80, $40, $20, $10, $08, $04, $02, $01   ; Bitmasken dazu
+; Farbfelder: Zeile, Spalte, Laenge, Farbe (Farben wie im Editor: DBG_BAR = umgekehrte Leiste, COL_GUTTER = gedaempft, COL_NUM = Werte)
+pt_tab: .byte 0, 0, 80, DBG_BAR                          ; Titelleiste
+        .byte 1, 0, 80, COL_NUM                          ; Registerwerte, darauf die Beschriftungen gedaempft
+        .byte 1, 0, 2, COL_GUTTER, 1, 5, 2, COL_GUTTER, 1, 10, 2, COL_GUTTER, 1, 15, 2, COL_GUTTER
+        .byte 1, 20, 2, COL_GUTTER, 1, 25, 3, COL_GUTTER, 1, 31, 3, COL_GUTTER
+        .byte 2, 0, 80, COL_NUM, 2, 0, 2, COL_GUTTER, 2, 12, 2, COL_GUTTER, 2, 17, 8, COL_LABEL   ; Q, P und Flags
+        .byte 4, 0, 9, COL_GUTTER                        ; "Commands:"
+        .byte 16, 0, 8, COL_GUTTER, 18, 0, 6, COL_GUTTER ; Quelltextzeile, Stapel: Beschriftung
+        .byte 20, 0, 5, COL_GUTTER, 21, 0, 5, COL_GUTTER, 22, 0, 5, COL_GUTTER, 23, 0, 5, COL_GUTTER   ; Speicheradressen
+        .byte 24, 0, 80, DBG_BAR                         ; Tastenhilfe
+        .byte $ff
 du_c:   .byte 0                     ; aktuelle Spalte in der Zeile
 du_n:   .word 0                     ; Zaehler (Zeile, Eintrag)
 du_a:   .word 0                     ; Adresse (Disassemblierung, Speicher, Tabellenadresse)
@@ -581,5 +684,6 @@ du_t:   .fill 3, 0                  ; Hilfswert: Ende der Codeadresse beziehungs
 du_u:   .byte 0                     ; hohes Byte des 24-Bit-Zaehlers der gelesenen Quelltextstellen
 du_ln:  .word 0                     ; Zeilennummer im Quelltext
 du_p:   .byte 0                     ; Flags der Anzeige (P ohne B)
+du_b:   .byte 0                     ; 1 = in der Disassemblierungszeile steht ein Haltepunkt des Anwenders
 dbg_mem: .word 0                    ; Startadresse der Speicheranzeige
 dbg_state: .byte 0                  ; 0 Start, 1 angehalten, 2 Programm beendet

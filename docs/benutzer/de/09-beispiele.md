@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 9 Die Beispielprogramme
 
-Englische Fassung: [../en/09-examples.md](../en/09-examples.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.1-Alpha.
+Englische Fassung: [../en/09-examples.md](../en/09-examples.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.2-Alpha.
 
-Die Beispiel-D81 (`VC65-Beispiele-0.1.1-alpha.d81`) enthält vier MEGA65-Programme aus VintageCoder als Quelltext. Sie stehen unter der Lizenz MIT-0: Sie dürfen sie ohne Auflagen verwenden, ändern und weitergeben. Jede Hauptdatei beginnt mit einem ausführlichen Kopfkommentar (Was das Programm zeigt, Bedienung, Hardware, Speicher). Lesen Sie ihn zuerst.
+Die Beispiel-D81 (`VC65-Beispiele-0.1.2-alpha.d81`) enthält vier MEGA65-Programme aus VintageCoder als Quelltext, verteilt auf 21 Dateien (Hauptdateien, Include-Dateien und Datendateien, siehe die Tabelle unten). Sie stehen unter der Lizenz MIT-0: Sie dürfen sie ohne Auflagen verwenden, ändern und weitergeben. Jede Hauptdatei beginnt mit einem ausführlichen Kopfkommentar (Was das Programm zeigt, Bedienung, Hardware, Speicher). Lesen Sie ihn zuerst.
 
 > **Hinweis:** Übersetzen in VC65 liefert dieselben Bytes wie `vcc`; das Starten ist nur im Emulator Xemu geprüft, nicht am echten MEGA65.
 
@@ -16,6 +16,28 @@ Die Beispiel-D81 (`VC65-Beispiele-0.1.1-alpha.d81`) enthält vier MEGA65-Program
 5. Programme ohne Rückkehr (Endlosschleife) beenden Sie mit der **RESTORE-Taste**.
 
 Auf der Diskette gibt es keine Ordner, deshalb haben alle Dateien eindeutige Namen. Der Unterstrich `_` lässt sich auf manchen Tastaturen im Emulator nicht tippen; die Hauptdateien heißen darum `paldemo.asm` und `musicdemo.asm`.
+
+## Alle Dateien auf der Diskette
+
+Die Diskette heißt `beispiele`; sie ist 3160 Blöcke groß und etwa zur Hälfte belegt (rund 1650 Blöcke belegt, 1507 frei). Alle Dateien sind Quelltext. Zum Starten laden Sie nur die **Hauptdatei**; die übrigen Dateien liest VC65 beim Übersetzen selbst nach (`.include`).
+
+| Gehört zu | Datei | Inhalt | Blöcke |
+|---|---|---|---|
+| hello | `hello.asm` (Hauptdatei) | kleinstes Programm | 15 |
+| paldemo | `paldemo.asm` (Hauptdatei) | Palette laden und wählen | 14 |
+| | `pal65.asm` | Palettendaten (256 Einträge) | 19 |
+| | `vic4.inc` | VIC-IV-Register und Makros, auch von Prallball benutzt | 14 |
+| musicdemo | `musicdemo.asm` (Hauptdatei) | Abspielschleife | 14 |
+| | `sidmusic.inc` | Spielroutine | 46 |
+| | `tune4.asm` | Songdaten | 38 |
+| prallball | `prallball.asm` (Hauptdatei) | das Spiel, rund 7500 Zeilen | 904 |
+| | `input.asm`, `rand.asm`, `sound.asm`, `hiscore.asm` | Eingabe, Zufallszahlen, Klang, Bestenliste | 40, 4, 132, 52 |
+| | `levels.inc`, `bricks.inc`, `dirtable.inc` | 24 Levelkarten, Vollfarb-Steinmuster mit Palette, Abprallrichtungen | 83, 60, 13 |
+| | `gfx.inc.chars`, `gfx.inc.sprites`, `gradient.inc` | eigene Zeichen (Steine, Wand, Logo), Sprite-Blöcke der C64-Fassung (vermutlich nicht mehr benutzt), Farbverläufe | 2, 18, 27 |
+| | `sprites16.inc`, `sprites640.inc` | 16-Farb-Sprites (Kugel, Schläger, Kapsel, Schuss), Sprites für 640 × 400 | 75, 38 |
+| | `titelmusik.inc` | Titelmusik | 45 |
+
+Prallball belegt zusammen gut 1300 Blöcke. Für eigene Dateien bleibt auf der Diskette wenig Platz; nehmen Sie dafür eine eigene D81 (siehe unten).
 
 ## hello.asm: das kleinste Programm
 
@@ -61,7 +83,7 @@ Gut zum Lernen: Songdaten und Spielroutine einbinden, Rasterzeile als Zeitgeber,
 | Größe | Quelltext rund 224 KB (7500 Zeilen), übersetzt rund 54 KB |
 | Zeigt | Vollfarbzeichen, 16-Farb-Sprites, Rasterinterrupt, vier SIDs, DMA-Audio |
 
-Ein Ball-und-Schläger-Spiel mit 24 Levels: Der Ball prallt von Wänden, Schläger und Steinen ab; sind alle zerstörbaren Steine weg, beginnt das nächste Level. Steuerung: Joystick in Port 2 **oder** Tastatur (Z links, X rechts, Leertaste Feuer, R schaltet die Auflösung zwischen 320 × 200 und 640 × 400 um, RUN/STOP bricht zum Titel ab). Die Bestenliste schreibt das Spiel in die Datei `PRALL.HS` auf Gerät 8.
+Ein Ball-und-Schläger-Spiel mit 24 Levels: Der Ball prallt von Wänden, Schläger und Steinen ab; sind alle zerstörbaren Steine weg, beginnt das nächste Level. Steuerung: Joystick in Port 2 **oder** Tastatur (Z links, X rechts, Leertaste Feuer, R schaltet die Auflösung zwischen 320 × 200 und 640 × 400 um, RUN/STOP bricht zum Titel ab; das gilt nur im Spiel, denn das Spiel fragt die Taste selbst ab. Läuft ein anderes Programm ohne diese Abfrage, hilft nur RESTORE). Die Bestenliste schreibt das Spiel in die Datei `PRALL.HS` auf Gerät 8.
 
 Das Beispiel zeigt, wie ein größeres Programm aus mehreren Dateien aufgebaut ist: Der Kopfkommentar von `prallball.asm` beschreibt jeden Abschnitt. Die Datei ist groß; der Editor fasst bis 768 KB. Beim Übersetzen liest VC65 die Include-Dateien von der Diskette. Für Testfassungen fügen Sie am Dateianfang vor den Includes eine Zeile `.const NAME = wert` ein (zum Beispiel `.const AUTOPLAY = 1`, dann spielt der Rechner selbst); die Namen stehen im Kopfkommentar.
 

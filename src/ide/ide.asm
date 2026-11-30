@@ -13,7 +13,7 @@
 ;   $0800_0000..      Quelltext-Abbild fuer den Assembler (Kopie des Editortexts ohne Luecke, Endemarke 0) = SRCBASE
 ;   $0820_0000        Dateitabelle fuer .include (Ende-Marke 0 an erster Stelle; Includes kommen von der Platte)
 ;   $0850_0000..      Ausgabe des Assemblers (OUTBASE), Laenge in ed_olen (32 Bit), Ladeadresse in ed_ldadr
-;   $0870_F000..      Probleme-Leiste: 3 Zeilen zu 64 Byte (PQ_BASE)
+;   $0872_0000..      Probleme-Leiste: 3 Zeilen zu 64 Byte (PQ_BASE)
 ;   $0004_E000        Overlays VC65D/VC65X (ov_th = $E0); $0004_F500 Tabellen VC65T (ov_th = $F5), siehe ov_get
 ;   Bank 0 $1000..    KERNAL-Tabelle der Funktionstastenbelegung (fk_ptr, 32 Byte)
 ; Zeropage: E0..E3/E1/E2 (4-Byte-Zeiger des Editors, hier als Arbeitszeiger geborgt), ET+6/ET+7 (Textzeiger), P6 (Fehlerliste).
@@ -24,6 +24,10 @@
 
 ; ide_init: Haken der Anzeigeschicht auf die Routinen dieser Datei setzen und die Ausgabelaenge loeschen. Aendert A. Keine Eingabe.
 ide_init:
+        lda #<ide_busy              ; Hinweise fuer lange Vorgaenge (siehe ide_busy)
+        sta disp_busyv
+        lda #>ide_busy
+        sta disp_busyv + 1
         lda #<ide_xcall
         sta disp_xv
         lda #>ide_xcall
@@ -32,8 +36,10 @@ ide_init:
         sta disp_autov
         lda #>ide_auto
         sta disp_autov + 1
-        lda #$01
-        sta ide_alln                ; "letzte geprueft"-Zeile ungleich 0: erste Taste loest sofort eine Pruefung aus
+        lda #<ide_getkey            ; Tastenabfrage mit Pruefung bei Ruhe (Tests setzen danach ihre eigene Quelle)
+        sta disp_keyv
+        lda #>ide_getkey
+        sta disp_keyv + 1
         lda #<ide_asm
         sta disp_asmv
         lda #>ide_asm
@@ -65,45 +71,355 @@ ide_init:
         sta ed_olen + 3
         rts
 
-; ide_auto: nach jeder Taste aufgerufen. Wechselt die Cursorzeile und hat sich der Text seit dem letzten Uebersetzen geaendert, wird still
-; uebersetzt (wie Strg+E, aber ohne Meldung und ohne Cursorsprung; Probleme-Leiste und rote Zeilen werden aktualisiert). Nur bei
-; Texten unter 16 KB (das Uebersetzen dauert sonst zu lange). Carry gesetzt = es wurde uebersetzt.
+; ide_auto: nach jeder Taste des Editors aufgerufen. Merkt sich die Stelle der letzten Aenderung (ia_epos, ia_eline) und, ob eine Pruefung
+; faellig ist (Text anders als bei der letzten Pruefung); dann wird ik_pend gesetzt, und ide_getkey ruft bei Ruhe (0,5 s ohne Taste)
+; ide_idle. Die Pruefung selbst laeuft also nicht mehr beim Zeilenwechsel, sondern in Tipp- und Navigationspausen. Carry geloescht.
 ide_auto:
+        lda hp
+        cmp ia_ph
+        bne iau_ch
+        lda hp + 1
+        cmp ia_ph + 1
+        beq iau_pd
+iau_ch: lda ed_bn                   ; waren Haltepunkte markiert? Dann muss neu gezeichnet werden (Carry unten)
+        sta ia_rd
+        ldx #BPMAX * 4 - 1          ; Text hat sich geaendert: Haltepunkte gelten nur fuer den uebersetzten Stand, sofort loeschen (die Markierung im Editor
+        lda #$00                    ; wuerde sonst an falschen Zeilen stehen)
+iau_bc: sta dbg_bp,x
+        dex
+        bpl iau_bc
+        sta ed_bn
+        lda hp                      ; Stelle merken
+        sta ia_ph
+        lda hp + 1
+        sta ia_ph + 1
+        ldx #$03
+iau_e:  lda ed_cur,x
+        sta ia_epos,x
+        dex
+        bpl iau_e
         lda ed_curline
-        cmp ide_alln
-        bne iau_c
+        sta ia_eline
         lda ed_curline + 1
-        cmp ide_alln + 1
-        beq iau_n
-iau_c:  lda ed_curline              ; Zeile hat gewechselt: neuen Stand merken, dann pruefen, ob sich der Text geaendert hat
-        sta ide_alln
-        lda ed_curline + 1
-        sta ide_alln + 1
-        lda hp                      ; hp = Textstand (16-Bit-Zaehler, bei jeder Aenderung erhoeht), ide_ahp = Stand beim letzten Uebersetzen
+        sta ia_eline + 1
+iau_pd: lda hp                      ; faellig, wenn weder volle Pruefung (ide_ahp) noch Zeilenpruefung (ia_chk) diesen Stand hatte
         cmp ide_ahp
-        bne iau_g
+        bne iau_c1
         lda hp + 1
         cmp ide_ahp + 1
         beq iau_n
-iau_g:  lda ed_len + 3              ; Textlaenge (32 Bit) >= $4000 (16 KB)? Dann nicht automatisch uebersetzen
-        ora ed_len + 2
-        bne iau_n
-        lda ed_len + 1
-        cmp #$40
-        bcs iau_n
+iau_c1: lda hp
+        cmp ia_chk
+        bne iau_p
+        lda hp + 1
+        cmp ia_chk + 1
+        beq iau_n
+iau_p:  lda #$01
+        sta ik_pend
+iau_n:  lda ia_rd                   ; Carry = 1: Bild neu zeichnen (Haltepunktmarkierungen sind weggefallen)
+        cmp #$01
+        lda #$00
+        sta ia_rd
+        bcs iau_c
+        clc
+        rts
+iau_c:  sec
+        rts
+
+; ide_getkey: wartet auf eine Taste (Haken disp_keyv der IDE). Fragt die Bruecke (kernal_getin, ohne Warten) ab; ist eine Pruefung vorgemerkt (ik_pend,
+; von ide_auto gesetzt) und vergehen KB_IDLE Bilder (je 1/50 s PAL, 1/60 s NTSC) ohne Taste, wird einmal ide_idle gerufen. Eine Taste hebt die Vormerkung auf
+; (Dialoge und Menues, die danach Tasten abfragen, werden so nie von einer Pruefung unterbrochen). Ausgabe A = Taste (nie 0).
+KB_IDLE = 26                        ; 26 Bilder = etwa 0,5 s
+ide_getkey:
+        lda #$00
+        sta ik_n
+        jsr kernal_getin
+        bne ik_got
+        lda kb_ti
+        sta ik_ti
+ik_l:   jsr kernal_getin
+        bne ik_got
+        lda ik_pend
+        beq ik_l
+        lda kb_ti                   ; Rasterzeile: ein Rueckgang gegenueber der letzten Abfrage = ein Bild (1/50 bzw. 1/60 s) ist vergangen
+        cmp ik_ti
+        php
+        lda kb_ti
+        sta ik_ti
+        plp
+        bcs ik_l                    ; nicht kleiner geworden: noch dasselbe Bild
+        inc ik_n
+        lda ik_n
+        cmp #KB_IDLE
+        bcc ik_l
+        lda ik_busy                 ; HAERTUNG: nicht verschachtelt (ide_idle laeuft schon): nur einmal je Wartezeit und nie rekursiv
+        bne ik_l
+        lda #$00
+        sta ik_pend
         lda #$01
-        sta ia_qt                   ; stiller Modus: ide_show/ia_msg unterdruecken Meldung und Cursorsprung
+        sta ik_busy
+        jsr ide_idle
+        lda #$00
+        sta ik_busy
+        jmp ik_l
+ik_got: pha
+        lda #$00
+        sta ik_pend
+        pla
+        rts
+ik_busy: .byte 0                    ; 1: ide_idle laeuft gerade
+ik_pend: .byte 0                    ; 1: Pruefung vorgemerkt
+ik_n:   .byte 0                     ; Bilder ohne Taste
+ik_ti:  .byte 0                     ; letzte gesehene Rasterzeile
+
+; ide_idle: von ide_getkey bei Ruhe gerufen (IDE-Abbildung, Basisseite der IDE, Interrupts gesperrt). Texte unter 16 KB: still uebersetzen
+; (Probleme-Leiste und rote Zeilen werden aktualisiert), sonst nur die Zeile der letzten Aenderung pruefen (ide_lcheck). Danach neu zeichnen.
+ide_idle:
+        lda hp                      ; inzwischen schon uebersetzt (Strg+E)? Dann nichts zu tun
+        cmp ide_ahp
+        bne ii_a
+        lda hp + 1
+        cmp ide_ahp + 1
+        beq ii_x
+ii_a:   lda hp
+        sta ia_chk
+        lda hp + 1
+        sta ia_chk + 1
+        lda ed_len + 3
+        ora ed_len + 2
+        bne ii_big
+        lda ed_len + 1
+        cmp #$40                    ; 16 KB und mehr: nur die Zeile pruefen
+        bcs ii_big
+        lda ed_len + 1              ; ab 2 KB dauert die Pruefung spuerbar (Kopieren, zwei Durchlaeufe): Hinweis, damit es nicht wie ein Haenger wirkt
+        cmp #$08
+        bcc ii_nb
+        lda #$07
+        jsr ide_busy
+ii_nb:  lda #$01
+        sta ia_qt                   ; stiller Modus: keine Meldung, kein Cursorsprung
         jsr ide_asm
         lda #$00
         sta ia_qt
-        sec
-        rts
-iau_n:  clc
-        rts
+        jsr ed_view                 ; Fehlerzeilen neu faerben
+        jmp disp_show
+ii_big: jmp ide_lcheck
+ii_x:   rts
+
+; ide_lcheck: nur die Zeile der letzten Aenderung auf Syntaxfehler pruefen (grosse Texte). Die Zeile wird in einen Wegwerfpuffer ($0840_0000)
+; kopiert und mit as_line ausserhalb eines Durchlaufs uebersetzt; Symbole, Makros und Variablen stammen vom letzten vollen Durchlauf
+; (ohne ihn gibt es hoechstens Fehler, die hier ausgefiltert werden). Gemeldet werden nur Fehler ohne Bezug zu Werten und Zustaenden:
+; Syntax, unbekannter Befehl, Adressierungsart, unbekannte Direktive. Meldung in der Statuszeile, kein Cursorsprung, Listen unveraendert.
+ide_lcheck:
+        lda ia_ran                  ; ohne vorherigen vollen Lauf sind Makro- und Symboltabelle nicht initialisiert: nichts pruefen
+        beq lkc_fin
+        ldx #$03
+lkc_p:   lda ia_epos,x
+        sta E0,x
+        dex
+        bpl lkc_p
+        jsr ed_ls                   ; E0 = Anfang der Zeile
+        lda #$00
+        sta E2
+        sta E2 + 1
+        sta ia_fc
+        lda #$40
+        sta E2 + 2
+        lda #$08
+        sta E2 + 3
+lkc_c:   jsr ed_eq_len
+        beq lkc_d
+        jsr ed_get
+        cmp #$0a
+        beq lkc_d
+        ldx ia_fc
+        bne lkc_s
+        cmp #$20
+        beq lkc_s
+        cmp #$09
+        beq lkc_s
+        sta ia_fc                   ; erstes Zeichen hinter dem Leerraum
+lkc_s:   ldz #$00
+        sta [E2],z
+        inc E2
+        jsr ed_inc
+        lda E2
+        cmp #$f0                    ; hoechstens 240 Zeichen
+        bcc lkc_c
+lkc_d:   lda #$00
+        ldz #$00
+        sta [E2],z                  ; Endemarke
+        lda ia_fc
+        beq lkc_fin                  ; leere Zeile
+        cmp #$3b
+        beq lkc_fin                  ; Kommentar
+        cmp #$23
+        beq lkc_fin                  ; #include
+        lda lt_cnt                  ; Zustand sichern, den die Zeile veraendern wuerde (Zeilentabelle, Dateilader)
+        sta ia_s0
+        lda lt_cnt + 1
+        sta ia_s1
+        lda lt_pend
+        sta ia_s2
+        lda ldon
+        sta ia_s3
+        ldx #$03                    ; weiterer Zustand des Assemblers: Zeiger, PC, Bedingungen, Durchlauf
+lkc_sv: lda SRC,x
+        sta ia_sv,x
+        lda OUTP,x
+        sta ia_sv + 4,x
+        dex
+        bpl lkc_sv
+        lda PC
+        sta ia_sv + 8
+        lda PC + 1
+        sta ia_sv + 9
+        lda inmc
+        sta ia_sv + 13
+        lda IFSP
+        sta ia_sv + 14
+        lda ISKIP
+        sta ia_sv + 15
+        lda inpass
+        sta ia_sv + 16
+        lda #$00
+        sta ldon
+        sta ERR
+        sta ercnt
+        sta wcnt
+        sta inmc
+        sta IFSP
+        sta ISKIP
+        sta lt_pend
+        sta SRC
+        sta SRC + 1
+        sta OUTP
+        sta OUTP + 1
+        sta PC
+        lda #$20
+        sta PC + 1
+        lda #$40
+        sta SRC + 2
+        lda #$58
+        sta OUTP + 2
+        lda #$08
+        sta SRC + 3
+        sta OUTP + 3
+        lda #$01
+        sta inpass
+        jsr as_line
+        lda ercnt                   ; Fehleranzahl der Zeilenpruefung merken, bevor der Zustand zurueckkehrt
+        sta ia_s4
+        lda #$00
+        sta inpass
+        lda ia_s0
+        sta lt_cnt
+        lda ia_s1
+        sta lt_cnt + 1
+        lda ia_s2
+        sta lt_pend
+        lda ia_s3
+        sta ldon
+        ldx #$03
+lkc_rs: lda ia_sv,x
+        sta SRC,x
+        lda ia_sv + 4,x
+        sta OUTP,x
+        dex
+        bpl lkc_rs
+        lda ia_sv + 8
+        sta PC
+        lda ia_sv + 9
+        sta PC + 1
+        lda ia_sv + 13
+        sta inmc
+        lda ia_sv + 14
+        sta IFSP
+        lda ia_sv + 15
+        sta ISKIP
+        lda ia_sv + 16
+        sta inpass
+        lda ia_s4
+        beq lkc_ok
+        lda #$00
+        sta ia_i
+lkc_e:   lda #$00
+        sta lsel
+        lda ia_i
+        jsr err_ptr
+        ldz #$00
+        lda [P6],z
+        cmp #ERR_SYNTAX
+        beq lkc_f
+        cmp #ERR_E205
+        beq lkc_f
+        cmp #ERR_E206
+        beq lkc_f
+        cmp #ERR_E208
+        beq lkc_f
+        inc ia_i
+        lda ia_i
+        cmp ercnt
+        bcc lkc_e
+        bne lkc_ok
+        beq lkc_ok
+lkc_f:   sta ide_code
+        ldz #$04
+        lda [P6],z                  ; Stelle im Wegwerfpuffer = Spalte - 1
+        clc
+        adc #$01
+        sta ecol
+        lda #$00
+        sta ecol + 1
+        sta ide_file
+        sta pl_k
+        sta pl_q
+        lda ia_eline
+        sta ide_line
+        lda ia_eline + 1
+        sta ide_line + 1
+        lda #$01
+        sta ia_qt
+        jsr ia_msg                  ; Text bauen (stiller Modus: weder Cursorsprung noch Anzeige)
+        lda #$00
+        sta ia_qt
+        lda #$01
+        sta ia_lerr
+        jsr ide_show
+        jmp disp_show
+lkc_ok:  lda ia_lerr                 ; kein Fehler: eine fruehere Zeilenmeldung loeschen
+        beq lkc_fin
+        lda #$00
+        sta ia_lerr
+        sta mi
+        jsr ide_show
+        jmp disp_show
+lkc_fin: rts
+
+ia_ph:  .word 0                     ; Textstand (hp) bei der letzten Aenderung
+ia_chk: .word 0                     ; Textstand bei der letzten Pruefung bei Ruhe
+ia_epos: .byte 0, 0, 0, 0           ; Stelle der letzten Aenderung (Cursorposition)
+ia_eline: .word 0                   ; Zeilennummer dort
+ia_fc:  .byte 0
+ia_i:   .byte 0
+ia_s0:  .byte 0
+ia_s1:  .byte 0
+ia_s2:  .byte 0
+ia_s3:  .byte 0
+ia_s4:  .byte 0
+ia_sv:  .fill 17, 0                 ; (Byte 10-12 unbenutzt: Fehlerlisten gehoeren der Zeilenpruefung bis zum naechsten Lauf)
+ia_ftv: .byte 0                     ; 1: Dateitabelle enthaelt die Includes des letzten Laufs (stille Pruefungen laden nicht neu)
+ia_ik:  .byte 0
+ia_rd:  .byte 0                     ; 1: bei der Aenderung waren Haltepunkte markiert (Neuzeichnen)
+ia_ran: .byte 0                     ; 1: seit dem Start gab es einen vollen Lauf des Assemblers
+ia_lerr: .byte 0                    ; 1: die Statuszeile zeigt eine Meldung der Zeilenpruefung
 
 ; ide_asm (Strg+E): Editortext uebersetzen. Eingabe: Editortext (ed_*), Laufwerke ed_fdev/ed_sdev. Ausgabe: Meldung in dz_mbuf,
 ; ed_olen/ed_ldadr, Probleme-Leiste und Fehlerzeilen (ide_plist). Aendert alle Register und E0-E2.
 ide_asm:
+        dg 30                       ; Uebersetzen beginnt
+        lda #$01
+        sta ia_ran                  ; es gab einen vollen Lauf: Symbole und Makrotabelle sind gueltig (Voraussetzung der Zeilenpruefung)
         lda hp                      ; Text seit dem letzten Uebersetzen geaendert? Dann sind die Adressen der Haltepunkte ungueltig (ein BRK
         cmp ide_ahp                 ; laege mitten in einem Befehl): alle Haltepunkte des Benutzers loeschen
         bne ia_clr
@@ -115,6 +431,7 @@ ia_clr: ldx #BPMAX * 4 - 1
 ia_cl:  sta dbg_bp,x
         dex
         bpl ia_cl
+        sta ed_bn                   ; und die Markierungen im Editor
 ia_hp:  lda hp                      ; Stand des Editortexts merken (Haltepunkte nur bei gleichem Stand)
         sta ide_ahp
         lda hp + 1
@@ -146,7 +463,14 @@ ia_c:   jsr ed_eq_len               ; Ende des Editortextes erreicht? (Z=1)
 ia_d:   lda #$00                    ; Endemarke
         ldz #$00
         sta [E2],z
+        lda ia_qt                   ; HAERTUNG: still (Pruefung bei Ruhe) bleibt die Dateitabelle erhalten, wenn schon Includes geladen sind: keine Plattenzugriffe
+        beq ia_ft                   ; im Hintergrund (auf echter Hardware langsam, bei fehlendem Laufwerk lange blockierend). Strg+E laedt immer frisch.
+        lda ia_ftv
+        bne ia_fs
+ia_ft:  lda #$00
+        sta ia_ftv
         jsr ide_ftab                ; Dateitabelle ($0820_0000) leeren
+ia_fs:
         lda #$00                    ; Basiszeiger des Assemblers: Quelle $0800_0000, Ausgabe $0850_0000
         sta SRCBASE
         sta SRCBASE + 1
@@ -165,6 +489,8 @@ ia_d:   lda #$00                    ; Endemarke
         lda #$01
         sta ldon                    ; Dateilader des Assemblers einschalten
         jsr asm_run                 ; beide Durchlaeufe; Fehler in ercnt (Zaehler) / ERR (fataler Fehler ohne Listeneintrag)
+        lda #$01
+        sta ia_ftv                  ; Dateitabelle gueltig (fuer die stillen Pruefungen)
         jsr ide_plist               ; Probleme-Leiste fuellen (vor der Meldung: benutzt dz_mbuf)
         lda ercnt                   ; Fehler vorhanden: erster Eintrag der Fehlerliste
         bne ia_err
@@ -284,8 +610,78 @@ ia_col: ldx #<s_col
         jsr ed_goto
 ia_end: lda pl_q                    ; Probleme-Leiste: nicht anzeigen, nur Text liegt in dz_mbuf
         beq ia_sh
+        ldx mi                      ; Endemarke setzen (ide_ch tut es nicht): sonst folgen Reste eines frueheren, laengeren Textes
+        lda #$00
+        sta dz_mbuf,x
         rts
 ia_sh:  jmp ide_show
+
+; ide_busy: A = Nummer 1..7: Hinweis "... please wait" in die Statuszeile und sofort anzeigen, damit der Anwender bei langen Vorgaengen (Laden von der
+; Diskette, Speichern, Ausrichten, Ersetzen, Pruefung) nie den Eindruck hat, das Programm haenge. Vor dem Aufbau der Anzeige (ide_up = 0, Start) passiert
+; nichts. Die Meldung ist einmalig: das naechste Neuzeichnen oder das Ergebnis des Vorgangs ersetzt sie. Aendert A, X, Y.
+ide_busy:
+        ldx ide_up
+        beq ibz_x
+        sec
+        sbc #$01
+        asl
+        tax
+        lda bz_tab + 1,x
+        tay
+        lda bz_tab,x
+        tax
+        lda ide_bxv + 1             ; mit IDE-Rahmen (chrome_init setzt den Haken): blinkender Kasten in der Bildmitte (ch_busybox), sonst Statuszeile
+        beq ibz_sl
+        jmp (ide_bxv)
+ibz_sl: lda #$00
+        sta mi
+        jsr ide_cat
+        lda ia_qt                   ; ide_show zeigt nichts im stillen Modus: fuer den Hinweis kurz ausschalten
+        pha
+        lda #$00
+        sta ia_qt
+        jsr ide_show
+        pla
+        sta ia_qt
+        jmp disp_show
+ibz_x:  rts
+bz_tab: .word bz_1, bz_2, bz_3, bz_4, bz_5, bz_6, bz_7
+bz_1:   .byte "Loading tools ... please wait", 0
+bz_2:   .byte "Loading debugger ... please wait", 0
+bz_3:   .byte "Saving file ... please wait", 0
+bz_4:   .byte "Saving program ... please wait", 0
+bz_5:   .byte "Aligning text ... please wait", 0
+bz_6:   .byte "Replacing ... please wait", 0
+bz_7:   .byte "Checking ...", 0
+ide_bxv: .word 0                    ; Haken: Hinweiskasten zeigen (X/Y = Text); 0 = nicht gesetzt (Pruefprogramme ohne Rahmen)
+ide_up: .byte 0                     ; 1: Anzeige steht (nach disp_init in main)
+
+; ide_putc: A = Zeichen ueber das KERNAL ausgeben (nur in der Startphase, solange der BASIC-Bildschirm noch steht: "VC65 STARTING ..." mit Punkten)
+ide_putc:
+        pha
+        tba
+        sta ip_b
+        lda #$00
+        tab
+        pla
+        jsr KCHROUT
+        lda ip_b
+        tab
+        rts
+ip_b:   .byte 0
+
+; ide_ps: X/Y = Zeichenkette (mit 0 beendet, Bank 4) ueber das KERNAL ausgeben (Startphase, BASIC-Bildschirm). Aendert A, X, Y, ET+6/7.
+ide_ps: stx ET + 6
+        sty ET + 7
+        ldy #$00
+ips_l:   lda (ET + 6),y
+        beq ips_r
+        phy
+        jsr ide_putc
+        ply
+        iny
+        bne ips_l
+ips_r:   rts
 
 ; ide_ftab: Dateitabelle fuer .include leeren (Ende 0 bei $0820_0000); Includes kommen von der Platte. Aendert A, Z, E2.
 ide_ftab:
@@ -317,7 +713,9 @@ ide_prg:
         ldy #>s_first
         jsr ide_cat
         jmp ide_show
-ip_go:  ldx #$0f                    ; Namen vertauschen: Quellname merken, Ausgabename einsetzen
+ip_go:  lda #$04                    ; Hinweis "Saving program ..."
+        jsr ide_busy
+  ldx #$0f                    ; Namen vertauschen: Quellname merken, Ausgabename einsetzen
 ip_s:   lda ed_fname,x
         sta ide_sv,x
         lda ed_oname,x
@@ -416,6 +814,13 @@ so_w:   sta [E2],z
         sta E2
         dex
         bne so_l
+        lda #$11                    ; DMA-Audio-Steuerung $D711 = 0: Kanaele aus (E2+2/E2+3 stehen noch auf $FD/$0F)
+        sta E2
+        lda #$37
+        sta E2 + 1
+        ldz #$00
+        lda #$00
+        sta [E2],z
         rts
 
 ; ide_nmivec: RAM-Vektor $0000_FFFA (NMI) in Bank 0 auf knmir (Bruecke, src/ide/boot.asm) setzen. Programme, die das KERNAL ausblenden
@@ -440,6 +845,14 @@ ide_nmivec:
 ; ide_kc: KERNAL-Routine A/X (tief/hoch) ueber die Bruecke aufrufen (setzt kc_t, dann kcall; A/X/Y des Aufrufs gehen verloren)
 ; IOINIT/SCINIT arbeiten mit der Zeropage des KERNAL (z. B. dem 32-Bit-Zeiger bei $E0): B muss dafuer 0 sein. kcall laesst B unveraendert, und in
 ; der IDE zeigt B auf Seite IDE_B ($1F): SCINIT schrieb dann ueber die Zeiger der IDE (Zeropage der IDE verdorben, Schreibzugriff ins Leere).
+; ide_kinit: KERNAL IOINIT ($FF84) und SCINIT ($FF81) wie beim Kaltstart von BASIC; Aendert A, X, Y.
+ide_kinit:
+        lda #<$ff84
+        ldx #>$ff84
+        jsr ide_kc
+        lda #<$ff81
+        ldx #>$ff81
+        jmp ide_kc
 ide_kc: sta kc_t
         stx kc_t + 1
         tba
@@ -457,9 +870,12 @@ ide_run:
         bcs ir_x
         lda #$06                    ; Standardpalette fuer das Testprogramm (die IDE setzt ihr Farbschema danach in disp_init wieder)
         jsr ide_xcall
+        jsr ide_kinit               ; IOINIT/SCINIT wie beim Kaltstart von BASIC: ohne sie blieb am echten MEGA65 R6 ein roter Streifen am linken Rand
         jsr ide_nmivec              ; RESTORE auch bei ausgeblendetem KERNAL ($01 = $35) abfangen
         jsr ide_fkon                ; Programm sieht die Funktionstastenbelegung des KERNAL
+        dg 40                       ; Testprogramm startet
         jsr krun                    ; Testprogramm laeuft hier (Standardabbildung); Rueckkehr per RTS oder ueber Falle/NMI
+        dg 41                       ; Testprogramm zurueck
         jsr ide_fkoff               ; IDE-Belegung der Funktionstasten wieder einsetzen
         jsr ide_sidoff              ; Klang aus (Programm beendet oder durch RESTORE unterbrochen)
         lda #$07                    ; ZUERST die VIC-IV-Register wie vor dem Programm herstellen (Zeichenmodi, Zeiger auf Bildschirm und Farb-RAM ...):
@@ -513,7 +929,27 @@ ir_go:  lda ed_ldadr + 1
         jsr ide_show
         sec
         rts
-ir_ok:  lda #$00                    ; Quelle $0850_0000 (Attic), Ziel Bank 0 ab Ladeadresse
+ir_ok:  lda ed_olen + 2             ; Ende = Ladeadresse + Laenge darf Bank 0 nicht verlassen (kein Umbruch nach $0000: Zeropage, Stapel, Bruecke)
+        ora ed_olen + 3
+        bne ir_big
+        clc
+        lda ed_ldadr
+        adc ed_olen
+        sta ia_s0
+        lda ed_ldadr + 1
+        adc ed_olen + 1
+        bcc ir_ok2
+        ora ia_s0                   ; Ende genau $10000 ist noch zulaessig, alles darueber nicht
+        beq ir_ok2
+ir_big: lda #$00
+        sta mi
+        ldx #<s_big
+        ldy #>s_big
+        jsr ide_cat
+        jsr ide_show
+        sec
+        rts
+ir_ok2: lda #$00                    ; Quelle $0850_0000 (Attic), Ziel Bank 0 ab Ladeadresse
         sta E1
         sta E1 + 1
         sta E2 + 2
@@ -638,7 +1074,9 @@ ov_ensure:
         beq oe_ld
         clc
         rts
-oe_ld:  lda #$e0                    ; Zielseite $E0 -> $0004_E000
+oe_ld:  lda #$02                    ; Hinweis "Loading debugger ..."
+        jsr ide_busy
+        lda #$e0                    ; Zielseite $E0 -> $0004_E000
         sta ov_th
         ldx #<ov_name
         ldy #>ov_name
@@ -658,6 +1096,8 @@ ide_xcall:
         sta xo_n
         lda xo_ok
         bne xc_go
+        lda #$01                    ; Hinweis "Loading tools ..." (Overlay VC65X von der Diskette)
+        jsr ide_busy
         lda #$e0
         sta ov_th
         ldx #<xo_name
@@ -702,7 +1142,23 @@ ide_ldtab:
 ; KN_* sind Sprungstuecke zur Bruecke (KERNAL in der Standardabbildung). Logische Datei 2, Sekundaeradresse 2.
 ov_get: stx ov_np
         sty ov_np + 1
-        tba                         ; B retten; das KERNAL erwartet B = 0
+        dg 20                       ; Overlay/Tabelle wird geladen
+        lda #$00                    ; HAERTUNG: ab jetzt wird der Overlay-Bereich beschrieben; bricht das Laden ab, darf kein Overlay mehr als geladen gelten
+        sta ov_ok                   ; (sonst springt der naechste Aufruf in halb ueberschriebenen Code)
+        sta xo_ok
+        sta oa_ok
+        lda #$00                    ; Obergrenze (exklusiv) des Zielbereichs: Tabellen bis $FFFA (Vektoren), Overlays bis $F500 (dahinter VC65T)
+        sta ov_liml
+        lda #$f5
+        sta ov_limh
+        lda ov_th
+        cmp #$f5
+        bcc ov_lm
+        lda #$fa
+        sta ov_liml
+        lda #$ff
+        sta ov_limh
+ov_lm:  tba                         ; B retten; das KERNAL erwartet B = 0
         sta ov_b
         lda #$00
         tab
@@ -768,7 +1224,14 @@ oe_c2:
         bcs oe_st
         inc ov_h
         jmp oe_nx
-oe_st:  lda fbuf,x
+oe_st:  lda E2 + 1                  ; HAERTUNG: nicht ueber die Obergrenze schreiben (zu grosse oder fremde Datei auf der Diskette)
+        cmp ov_limh
+        bcc oe_ok
+        bne oe_bad3
+        lda E2
+        cmp ov_liml
+        bcs oe_bad3
+oe_ok:  lda fbuf,x
         ldz #$00
         sta [E2],z
         inc E2
@@ -793,8 +1256,11 @@ oe_end: lda #$00
         jsr KN_CLOSE
         lda ov_b
         tab
+        dg 21                       ; Overlay/Tabelle geladen
         clc
         rts
+oe_bad3: lda #$00                   ; Datei zu gross: Kanal liegt schon frei, Datei noch offen; B fuer das KERNAL wieder 0
+        tab
 oe_bad2: jsr KN_CLRCHN
 oe_bad: lda #$02
         jsr KN_CLOSE
@@ -950,18 +1416,54 @@ ib_set: lda ib_a
         sta dbg_bp + 1,x
         lda #$01
         sta dbg_bp + 3,x
+        txa                         ; Zeilennummer merken: Index = Eintragsoffset / 4, Zeilenfeld = 2 * Index = Offset / 2
+        lsr
+        tay
+        lda ed_curline
+        sta dbg_bl,y
+        lda ed_curline + 1
+        sta dbg_bl + 1,y
         lda #$00
         sta mi
         ldx #<s_bpon
         ldy #>s_bpon
         jsr ide_cat
-ib_msg: lda #$24                    ; " $xxxx"
+ib_msg: jsr ide_bpsync              ; Haltepunktzeilen des Editors neu aufbauen
+        lda #$24                    ; " $xxxx"
         jsr ide_ch
         lda ib_a + 1
         jsr ide_hex2
         lda ib_a
         jsr ide_hex2
         jmp ide_show
+
+; ide_bpsync: Liste der Haltepunktzeilen des Editors (ed_blo/ed_bhi/ed_bn) aus dbg_bp und dbg_bl neu aufbauen. Aendert A, X, Y.
+ide_bpsync:
+        lda #$00
+        sta ed_bn
+        tax                         ; X = Eintragsoffset (4 Byte je Eintrag)
+ibs_l:  lda dbg_bp + 3,x
+        and #$7f
+        cmp #$01
+        bne ibs_n
+        txa
+        lsr
+        tay                         ; Y = 2 * Eintragsnummer
+        phx
+        ldx ed_bn
+        lda dbg_bl,y
+        sta ed_blo,x
+        lda dbg_bl + 1,y
+        sta ed_bhi,x
+        inc ed_bn
+        plx
+ibs_n:  inx
+        inx
+        inx
+        inx
+        cpx #BPMAX * 4
+        bne ibs_l
+        rts
 
 ; ide_hex2: A als zweistellige Hexzahl (a-f klein) an die Meldung anhaengen. Aendert A, X (ide_ch). Carry-Trick: nach cmp #$0a
 ; ist C=1 bei A>=10, dann ergibt "adc #$56" (mit Carry +$57) fuer 10..15 die Zeichen $61..$66 (Kleinbuchstaben a-f); bei A<10 (C=0) liefert adc #$30 '0'..'9'.
@@ -984,7 +1486,7 @@ ih_2:   adc #$30
 ; ide_plist: Eintraege der Probleme-Leiste (bis zu drei: zuerst Fehler, dann Warnungen) aus der Fehler- und Warnungsliste des
 ; letzten Durchlaufs; die Zeilen ("E205 Zeile 10 Spalte 13") entstehen wie die Meldung (ia_msg, ohne Cursorsprung) und liegen im
 ; Attic ab PQ_BASE (3 Zeilen zu 64 Byte)
-PQ_BASE = $0870f000
+PQ_BASE = $08720000                  ; (frueher $0870_F000: lag im Bereich der Zwischenablage $0870_0000..$0870_FFFF, eine grosse Auswahl ueberschrieb die Probleme-Leiste)
 ide_plist:
         jsr ide_emark
         lda #$00
@@ -1007,12 +1509,23 @@ pl_e:   ldx pl_k
         jsr pq_ptr
         ldx #$00
         ldz #$00
-pl_cp:  lda dz_mbuf,x
+pl_cp:  lda dz_mbuf,x               ; bis zur Endemarke kopieren, den Rest der 60 Byte mit Nullen fuellen (sonst blieben Reste eines
+        sta [E2],z                  ; frueheren, laengeren Textes stehen, zum Beispiel "ase wait" von "... please wait")
+        inx
+        inz
+        cmp #$00
+        beq pl_cz
+        cpx #60
+        bne pl_cp
+        beq pl_cd
+pl_cz:  cpx #60
+        beq pl_cd
+        lda #$00
         sta [E2],z
         inx
         inz
-        cpx #60
-        bne pl_cp
+        jmp pl_cz
+pl_cd:
         ldx pq_n
         lda pl_k
         sta pq_kind,x
@@ -1036,9 +1549,9 @@ pq_ptr:
         sta E2
         lda #>PQ_BASE
         sta E2 + 1
-        lda #$70
+        lda #<(PQ_BASE >> 16)
         sta E2 + 2
-        lda #$08
+        lda #>(PQ_BASE >> 16)
         sta E2 + 3
         rts
 
@@ -1190,12 +1703,15 @@ s_bpon:  .byte "Breakpoint set", 0
 s_bpoff: .byte "Breakpoint removed", 0
 s_bpfull: .byte "Too many breakpoints", 0
 s_low:   .byte "Load address below $2000", 0
+s_big:   .byte "Program too large", 0
 s_serr:  .byte "Error saving", 0
 ; ---- Variablen -----------------------------------------------------------------------------------------------------
 mi:       .byte 0                   ; Laenge der Meldung in dz_mbuf
 ide_n:    .word 0                   ; Zahl fuer ide_dec
 ide_cnt:  .fill 4, 0                ; Restzaehler beim Kopieren der Ausgabe
 ide_ahp:  .word 0                   ; Textstand (hp) beim letzten Uebersetzen
+ov_liml: .byte 0                    ; Obergrenze des Zielbereichs von ov_get (exklusiv, 16 Bit)
+ov_limh: .byte 0
 ov_ok:    .byte 0                   ; 1: Debugger-Overlay VC65D geladen
 ov_b:     .byte 0
 ov_h:     .byte 0
@@ -1215,6 +1731,7 @@ s_novx:   .byte "File VC65X missing", 0
 ov_th:    .byte 0                   ; Zielseite (hoch) fuer ov_get
 ov_np:    .word 0                   ; Namenszeiger
 dbg_bp:   .fill BPALL * 4, 0
+dbg_bl:   .fill BPMAX * 2, 0        ; Zeilennummer (16 Bit) je Haltepunkt des Anwenders, gleicher Index wie in dbg_bp (fuer die Markierung im Editor)
 ib_ls:    .fill 4, 0
 ib_le:    .fill 4, 0
 ib_p:     .fill 3, 0
@@ -1228,7 +1745,6 @@ pq_kind:  .byte 0, 0, 0             ; 0 Fehler, 1 Warnung
 pl_k:     .byte 0
 pl_i:     .byte 0
 ia_qt:    .byte 0                   ; 1: stille Pruefung (ide_auto)
-ide_alln: .word 0                   ; Cursorzeile bei der letzten Pruefung
 pl_q:     .byte 0                   ; 1: ia_msg fuer die Probleme-Leiste (kein Cursorsprung, keine Anzeige)
 ide_file: .byte 0
 ide_line: .word 0
@@ -1237,6 +1753,8 @@ ide_sv:   .fill 16, 0
 
 ; ide_dev (Strg+A): Projektlaufwerk zwischen 8 und 9 umschalten, Meldung "Project drive 9". Aendert alle Register.
 ide_dev:
+        lda #$00
+        sta ia_ftv                  ; anderes Projektlaufwerk: geladene Includes nicht weiterverwenden
         lda ed_fdev
         eor #$01                    ; 8 <-> 9
         sta ed_fdev
@@ -1251,3 +1769,6 @@ ide_dev:
         jsr ide_ch
         jmp ide_show
 s_pdev: .byte "Project drive ", 0
+
+.include "diagcode.asm"             ; Absturz-Handler und (mit VC_DIAG) Schrittmarken
+.include "dbgbp.asm"                ; Haltepunkte des Debuggers (frueher im Overlay VC65D)

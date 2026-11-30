@@ -108,7 +108,7 @@ K_CUT   = $18
 K_PASTE = $16
 SELF    = $20                       ; Attributbit "Auswahl" (Umkehrdarstellung im Attributmodus, in Xemu geprueft), wird zur Farbe addiert
 CBMAX   = $10000                    ; groesste Zwischenablage
-CP      = $58                       ; Zeiger in die Zwischenablage (Attic $0834_0000)
+CP      = $58                       ; Zeiger in die Zwischenablage (Attic $0870_0000)
 K_UNDO  = $1a
 K_REDO  = $19
 ; Verlaufsspeicher: Byte 2/3 der 32-Bit-Attic-Adresse (HB2/HB3): Bank $08, Offset $3C0000 = hinter dem 768-KB-Textpuffer.
@@ -167,10 +167,13 @@ ed_layout:
 ed_clear:
         lda #$00
         sta ed_en                   ; Fehlerzeilen des alten Textes vergessen
+        sta ed_bn                   ; Haltepunktzeilen ebenso
         sta hp
         sta hp + 1
         sta hn
         sta hn + 1
+        sta ed_shp                  ; Textstand "gespeichert" = leer
+        sta ed_shp + 1
         sta ed_grp
         sta ed_grp + 1
         sta ed_lastkind
@@ -263,6 +266,8 @@ el_fin: lda #$00
         sta hp + 1
         sta hn
         sta hn + 1
+        sta ed_shp                  ; frisch geladen = gespeichert
+        sta ed_shp + 1
         sta ed_cur
         sta ed_cur + 1
         sta ed_cur + 2
@@ -582,6 +587,22 @@ gp_ptr_ge:                          ; E1 = Zeiger auf Puffer[ge]
 ; bei LF auch ed_curline++). Der Cursor steht danach hinter dem neuen Byte. Es wird kein Verlauf geschrieben und nicht auf
 ; Pufferueberlauf geprueft (nur ed_paste prueft die Kapazitaet). Veraendert A, X, E0, E1, Z.
 ed_ins_raw:
+        pha                         ; Puffer voll (Luecke leer: gs = ge)? Dann nichts einfuegen, sonst liefe der Text in die Verlaufsregion
+        lda ed_gs
+        cmp ed_ge
+        bne ei_ok
+        lda ed_gs + 1
+        cmp ed_ge + 1
+        bne ei_ok
+        lda ed_gs + 2
+        cmp ed_ge + 2
+        bne ei_ok
+        lda ed_gs + 3
+        cmp ed_ge + 3
+        bne ei_ok
+        pla
+        rts
+ei_ok:  pla
         ; Das Byte sichern: ed_gapto/gp_copy_src_gs zerstoeren A.
         sta ET + 4
         ldx #$03
@@ -719,6 +740,14 @@ dl1:    dec ed_len
 ; E0, E1,
 ; Z und h_*. Die Hilfsroutinen setzen die Eintragsfelder h_type/h_byte/h_pos/h_cb/h_ca und rufen hist_add.
 ed_ins: sta h_byte
+        ldx #$03                    ; Puffer voll: nichts einfuegen und keinen Verlaufseintrag schreiben
+ei_fu:  lda ed_gs,x
+        cmp ed_ge,x
+        bne ei_nf
+        dex
+        bpl ei_fu
+        rts
+ei_nf:
         ldx #$03
 hi_c:   lda ed_cur,x
         sta h_cb,x
@@ -2283,7 +2312,7 @@ tn_r:   rts
 ; ZEICHNEN
 ; =====================================================================================================================
 ; ---- Zeichnen: ed_scr (Zeichencodes) und ed_attr (Farben), ed_rows * 80 Byte
-; Bildzeile: 4 Stellen Zeilennummer, Leerzeichen, Text ab Spalte left. Letzte Zeile: Statuszeile "Z nnnn S nnn".
+; Bildzeile: 4 Stellen Zeilennummer, Leerzeichen, Text ab Spalte left. Letzte Zeile: Statuszeile "L nnnn C nnnn".
 ; ed_draw: Eingabe Text, ed_top/ed_topline, ed_left, Auswahl. Ausgabe ed_scr/Attribute komplett neu: Kopfzeilen werden
 ; uebersprungen,
 ; dann ed_trows Textzeilen (jeweils erst loeschen, dann dw_line), dann Fusszeilen uebersprungen, Statuszeile.
@@ -2345,6 +2374,25 @@ dw_sn:  jmp dw_status
 ; er_chk: ed_erl = 1, wenn Zeile ed_dl eine Fehlerzeile des letzten Uebersetzens ist (nur mit ed_deco; gueltig, solange sich
 ; der Text
 ; nicht geaendert hat: ed_ehp = hp beim Uebersetzen)
+; (Haltepunktzeile: Spalte 4 = *, Spalten 0-3 rot und umgekehrt; Zeichnen in der Zeilenschleife unter dl_nd)
+; br_chk: ed_brl = 1, wenn Zeile ed_dl eine Haltepunktzeile ist (Liste ed_blo/ed_bhi, ed_bn Eintraege; von der IDE gepflegt, ide_bpsync;
+; nur mit ed_deco). Aendert A, X.
+br_chk: lda #$00
+        sta ed_brl
+        lda ed_deco
+        beq brc_r
+        ldx ed_bn
+        beq brc_r
+brc_l:  dex
+        bmi brc_r
+        lda ed_blo,x
+        cmp ed_dl
+        bne brc_l
+        lda ed_bhi,x
+        cmp ed_dl + 1
+        bne brc_l
+        inc ed_brl
+brc_r:  rts
 er_chk: lda #$00
         sta ed_erl
         lda ed_deco
@@ -2461,6 +2509,21 @@ dl_h:   sta [EA],z
         bpl dl_h
 dl_nd:
         jsr er_chk
+        jsr br_chk                  ; Haltepunktzeile (nur mit ed_deco): roter Punkt statt Strich in Spalte 4, Zeilennummer rot
+        lda ed_brl
+        beq dl_nb
+        ldy #$04
+        lda #$2a                    ; * in Spalte 4 (der Kreis $51 liegt nur im Grafik-Zeichensatz; hier ist $51 ein Q)
+        sta (ET + 2),y
+        ldz #$04
+        lda #COL_ERRL
+        sta [EA],z                  ; Spalte 4 rot
+        lda #COL_ERRL | SELF        ; Zeilennummer (Spalten 0-3) umgekehrt: weisse Ziffern auf rotem Grund
+dl_bk:  dez
+        sta [EA],z
+        cpz #$00
+        bne dl_bk
+dl_nb:
         lda #$00
         sta ed_cc
         sta ed_cc + 1
@@ -2606,7 +2669,6 @@ dn_d:   lda ET + 7
 
 ; dw_status: Statuszeile (letzte Bildzeile, ed_rp zeigt darauf): "L nnnn" (Zeile) ab Spalte 0/2 und "C nnnn" (Spalte,
 ; 1-basiert) ab Spalte 9/11.
-; Statuszeile (letzte Bildzeile, ed_rp zeigt darauf): "Z nnnn S nnnn"
 dw_status:
         lda ed_rp
         sta ET + 2
@@ -2956,10 +3018,17 @@ asc2scr:
         beq a2_dot                  ; ` gibt es nicht
         cmp #$7b
         bcc a2_lo                   ; a-z -> $01-$1a
-        bcs a2_dot                  ; { | } ~
+        cmp #$7c
+        bne a2_dot                  ; { } ~
+        lda #$5d                    ; | -> Senkrechtstrich (Bildschirmcode $5D)
+        rts
 a2_at:  lda #$00
         rts
-a2_sym: sec
+a2_sym: cmp #$5f
+        bne a2_s2
+        lda #$64                    ; _ -> unterer Strich (Bildschirmcode $64, "untere Linie"); $1F waere im Zeichensatz ein Pfeil nach links
+        rts
+a2_s2:  sec
         sbc #$40
         rts
 a2_lo:  sec
@@ -2999,6 +3068,10 @@ ed_en:   .byte 0                    ; Zahl der Fehlerzeilen (hoechstens 16), von
 ed_ehp:  .word 0                    ; Textstand (hp), zu dem die Fehlerzeilen gehoeren
 ed_elo:  .fill 16, 0
 ed_ehi:  .fill 16, 0
+ed_brl:  .byte 0                    ; 1: gerade gezeichnete Zeile hat einen Haltepunkt
+ed_bn:   .byte 0                    ; Zahl der Haltepunktzeilen (hoechstens 16), von ide_bpsync gefuellt
+ed_blo:  .fill 16, 0
+ed_bhi:  .fill 16, 0
 ed_deco: .byte 0                    ; 1: Schmuck der IDE (Zeilenstrich, Cursorzeilenmarke, Statusleiste); Tests laufen mit 0
 ed_hdr:  .byte 0                    ; Kopfzeilen (ed_layout)
 ed_ftr:  .byte 0                    ; Fusszeilen
@@ -3056,6 +3129,7 @@ ed_lastkind: .byte 0
 ed_grp:  .word 0
 ed_logon: .byte 1
 hp:      .word 0
+ed_shp:  .word 0                   ; Wert von hp beim letzten Laden/Speichern (ungleich hp = ungespeicherte Aenderungen)
 hn:      .word 0
 h_idx:   .word 0
 h_type:  .byte 0

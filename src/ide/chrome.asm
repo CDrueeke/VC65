@@ -26,6 +26,10 @@ COL_BAR = 14 | SELF                 ; umgekehrte Leiste (hellblau)
 ; disp_menuv/disp_tabdv und legt mit ed_layout fest: A = Zeilen oben (CH_HDR), X = Zeilen unten (CH_FTR nur bei 50 Zeilen, sonst 0).
 ; Aendert A, X, Y.
 chrome_init:
+        lda #<ch_busybox            ; Haken fuer Hinweise bei langen Vorgaengen (ide_busy): blinkender Kasten in der Bildmitte
+        sta ide_bxv
+        lda #>ch_busybox
+        sta ide_bxv + 1
         lda #$01
         sta ed_deco
         lda #<chrome_menu
@@ -375,6 +379,74 @@ mr_f:   lda #$20
         cmp mr_n
         bne mr_rl
         rts
+
+; ch_busybox: X/Y = Hinweistext (Bank 4, mit 0 beendet, hoechstens 32 Zeichen). Zeichnet einen Kasten (3 Zeilen, BBW Spalten) in der Bildmitte:
+; Rahmen in der Farbe der Leiste, mittlere Zeile den Text zentriert, umgekehrt und blinkend ($10 im Farb-RAM-Byte, die VIC-IV laesst ihn
+; ohne CPU blinken, auch waehrend die CPU auf die Diskette wartet). Das naechste Neuzeichnen des Editors loescht ihn. Aendert alle Register.
+BBW = 36
+ch_busybox:
+        stx ET + 6
+        sty ET + 7
+        ldy #$00
+bb_n1:  lda (ET + 6),y
+        beq bb_n2
+        iny
+        bne bb_n1
+bb_n2:  sty bb_n
+        ldx #BBW - 1
+        lda #$20
+bb_f:   sta bb_mid,x
+        dex
+        bpl bb_f
+        lda #$00
+        sta bb_mid + BBW
+        lda #BBW
+        sec
+        sbc bb_n
+        lsr
+        tax
+        ldy #$00
+bb_cp:  cpy bb_n
+        beq bb_r0
+        lda (ET + 6),y
+        sta bb_mid,x
+        inx
+        iny
+        bne bb_cp
+bb_r0:  lda ed_rows
+        lsr
+        sec
+        sbc #$01
+        sta bb_r
+        lda #$00
+        sta bb_i
+bb_l:   lda bb_r
+        clc
+        adc bb_i
+        jsr ch_rowp
+        lda #(80 - BBW) / 2
+        sta ch_c
+        ldx #<bb_edge
+        ldy #>bb_edge
+        lda bb_i
+        cmp #$01
+        bne bb_a
+        ldx #<bb_mid
+        ldy #>bb_mid
+        lda #COL_TEXT | SELF | $10
+        bne bb_p
+bb_a:   lda #COL_BAR
+bb_p:   jsr ch_put
+        inc bb_i
+        lda bb_i
+        cmp #$03
+        bne bb_l
+        rts
+bb_n:   .byte 0
+bb_r:   .byte 0
+bb_i:   .byte 0
+bb_mid: .fill BBW + 1, 0
+bb_edge: .byte "+----------------------------------+", 0
 
 ; ch_rowp: A = Bildzeile -> ed_rp, ET+2 = Zeilenanfang, EA = Attribute (die Zeile bleibt unveraendert; im Gegensatz zu ch_row)
 ch_rowp:

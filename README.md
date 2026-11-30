@@ -6,7 +6,7 @@
 
 ![VC65: Editor mit Quelltext, Zeilennummern und Statuszeile](docs/screenshots/vc65-editor-50.png)
 
-> **Vorabversion (Alpha).** VC65 wurde bisher **nur im Emulator Xemu** getestet, am echten MEGA65 noch nicht. Rückmeldungen vom echten Gerät sind willkommen.
+> **Vorabversion (Alpha).** VC65 wurde im Emulator **Xemu** getestet und in einem ersten Durchlauf von Hand am echten MEGA65 (R6, Core 0.97.2, ROM V920413). Bekannte Mängel am Gerät stehen im Handbuch, Kapitel 10. Rückmeldungen vom echten Gerät sind willkommen.
 
 ## Was VC65 kann
 - **Editor** (80 × 50 Zeichen): Farbhervorhebung, Zeilennummern, Auswahl, Kopieren und Einfügen, Rückgängig, Suchen und Ersetzen, Gehe zu Zeile, Marken, Ausrichten in Spalten, Hex-Rechner. Ein Menü erreichen Sie mit der HELP-Taste oder ESC.
@@ -25,14 +25,14 @@ Das Programm VC65 selbst ist englisch; Handbuch und Webseite gibt es auf Deutsch
 
 ## Dokumentation
 - **Handbuch** mit Anleitung „Ihr erstes Programm“, Tastenübersicht, Fehlercodes und Fehlersuche: [Deutsch](docs/benutzer/de/README.md) · [English](docs/benutzer/en/README.md). Als PDF finden Sie es bei jedem Release.
-- **Release-Hinweise:** [`docs/release/0.1.1-alpha.md`](docs/release/0.1.1-alpha.md) · **Änderungen:** [`CHANGELOG.md`](CHANGELOG.md)
+- **Release-Hinweise:** [`docs/release/0.1.2-alpha.md`](docs/release/0.1.2-alpha.md) · **Änderungen:** [`CHANGELOG.md`](CHANGELOG.md)
 - **Entwicklerdokumentation** (Aufbau der IDE, Editor, Assembler, Debugger, Tests): [`docs/entwickler/`](docs/entwickler/)
 
 ## VintageCoder
 VC65 ist ein Schwesterprojekt von **[VintageCoder](https://github.com/CDrueeke/VintageCoder)**, der Entwicklungsumgebung für 8-Bit-Systeme auf dem PC ([Webseite](https://vintagecoder.drueeke.de/)). Beide sprechen dieselbe Assemblersprache **VCASM**, ein Programm lässt sich also in beiden entwickeln. VC65 ist die Fassung, die auf dem MEGA65 selbst läuft.
 
 ## English
-**VC65** is a native development environment that runs on the MEGA65 itself, no PC needed: full-screen editor, assembler, build and run, and a debugger. It is a **pre-release (alpha), tested in the Xemu emulator only**; nothing is verified on a real MEGA65 yet. Download the boot disk from [Releases](https://github.com/CDrueeke/VC65/releases), mount it as drive 8 and start it with `DLOAD "VC65"` and `RUN` in BASIC 65. Manual: [docs/benutzer/en](docs/benutzer/en/README.md). VC65 is a sister project of [VintageCoder](https://github.com/CDrueeke/VintageCoder) and uses the same assembly language, VCASM.
+**VC65** is a native development environment that runs on the MEGA65 itself, no PC needed: full-screen editor, assembler, build and run, and a debugger. It is a **pre-release (alpha), tested in the Xemu emulator and in a first run by hand on a real MEGA65 (R6, core 0.97.2, ROM V920413)**; known defects on the device are listed in the manual, chapter 10. Download the boot disk from [Releases](https://github.com/CDrueeke/VC65/releases), mount it as drive 8 and start it with `DLOAD "VC65"` and `RUN` in BASIC 65. Manual: [docs/benutzer/en](docs/benutzer/en/README.md). VC65 is a sister project of [VintageCoder](https://github.com/CDrueeke/VintageCoder) and uses the same assembly language, VCASM.
 
 ## Mitarbeit
 Hinweise und Fehlermeldungen sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md) und [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Sicherheitsmeldungen: [SECURITY.md](SECURITY.md).

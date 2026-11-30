@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 4 Build and run
 
-German version: [../de/04-bauen-und-starten.md](../de/04-bauen-und-starten.md). Back to the [overview](README.md). Prerelease 0.1.1-Alpha.
+German version: [../de/04-bauen-und-starten.md](../de/04-bauen-und-starten.md). Back to the [overview](README.md). Prerelease 0.1.2-Alpha.
 
 > **Note:** Building, running and the emergency key are tested only in the Xemu emulator, unchecked on the real device. This applies especially to the automatic check, the 50-line screen and the RESTORE key.
 
@@ -28,14 +28,15 @@ The load address of the output is the first `.org` before any output.
 
 ## Automatic check
 
-When the cursor moves to another line and the text has changed since the last assembly, the IDE assembles by itself, **silently**: no message and no cursor jump. The problems bar, the red lines and the output are then up to date.
+When the text has changed since the last assembly and you pause for about half a second (no key), the IDE checks by itself, **silently**: no cursor jump. Typing and moving in the text are not disturbed by the check.
 
 ![An error: problems bar and status line give code, line and column; the line is red.](../../screenshots/vc65-fehler-50.png)
 
-- Only for texts **under 16 KB**. One run takes about 0.2 s in Xemu (with the system file).
-- Larger texts you still assemble with Ctrl+E.
+- **Texts under 16 KB:** the IDE assembles the whole text. The problems bar, the red lines and the output are then up to date. One run takes about 0.1 to 0.2 s in Xemu.
+- **Larger texts:** the IDE checks only the line you changed last for syntax errors (unknown instruction, unsupported addressing mode, unknown directive, error in the expression) and shows the result in the status line. This takes only milliseconds. Unknown symbols and errors that depend on context are reported only by Ctrl+E; the problems bar and the red lines do not change with this line check. The line check starts once you have assembled with Ctrl+E.
+- A key pressed during the wait cancels the pending check: the check runs after the next pause.
 
-> Tested only in the Xemu emulator. The speed at every line change on a real MEGA65 is unchecked, and so is whether it stutters noticeably.
+> Tested only in the Xemu emulator. Whether the half-second pause feels right on a real MEGA65 and how fast the check runs there is unchecked.
 
 ## Save program (Ctrl+F)
 

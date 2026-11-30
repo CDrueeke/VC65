@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 9 The example programs
 
-German version: [../de/09-beispiele.md](../de/09-beispiele.md). Back to the [overview](README.md). Prerelease 0.1.1-Alpha.
+German version: [../de/09-beispiele.md](../de/09-beispiele.md). Back to the [overview](README.md). Prerelease 0.1.2-Alpha.
 
-The examples D81 (`VC65-Beispiele-0.1.1-alpha.d81`) contains four MEGA65 programs from VintageCoder as source text. They are under the MIT-0 license: you may use, change and pass them on without conditions. Each main file begins with a detailed header comment (what the program shows, operation, hardware, memory). Read it first.
+The examples D81 (`VC65-Beispiele-0.1.2-alpha.d81`) contains four MEGA65 programs from VintageCoder as source text, spread over 21 files (main files, include files and data files, see the table below). They are under the MIT-0 license: you may use, change and pass them on without conditions. Each main file begins with a detailed header comment (what the program shows, operation, hardware, memory). Read it first.
 
 > **Note:** Assembling in VC65 gives the same bytes as `vcc`; running is checked only in the Xemu emulator, not on a real MEGA65.
 
@@ -16,6 +16,28 @@ The examples D81 (`VC65-Beispiele-0.1.1-alpha.d81`) contains four MEGA65 program
 5. End programs that do not return (endless loop) with the **RESTORE key**.
 
 There are no folders on the disk, so all files have unique names. The underscore `_` cannot be typed on some keyboards in the emulator; that is why the main files are called `paldemo.asm` and `musicdemo.asm`.
+
+## All files on the disk
+
+The disk is named `beispiele`; it has 3160 blocks and is about half full (roughly 1650 blocks used, 1507 free). All files are source text. To start a program, load only its **main file**; VC65 reads the other files itself while assembling (`.include`).
+
+| Belongs to | File | Content | Blocks |
+|---|---|---|---|
+| hello | `hello.asm` (main file) | smallest program | 15 |
+| paldemo | `paldemo.asm` (main file) | load and select a palette | 14 |
+| | `pal65.asm` | palette data (256 entries) | 19 |
+| | `vic4.inc` | VIC-IV registers and macros, also used by Prallball | 14 |
+| musicdemo | `musicdemo.asm` (main file) | play loop | 14 |
+| | `sidmusic.inc` | player routine | 46 |
+| | `tune4.asm` | song data | 38 |
+| prallball | `prallball.asm` (main file) | the game, about 7500 lines | 904 |
+| | `input.asm`, `rand.asm`, `sound.asm`, `hiscore.asm` | input, random numbers, sound, high scores | 40, 4, 132, 52 |
+| | `levels.inc`, `bricks.inc`, `dirtable.inc` | 24 level maps, full-colour brick patterns with palette, bounce directions | 83, 60, 13 |
+| | `gfx.inc.chars`, `gfx.inc.sprites`, `gradient.inc` | custom characters (bricks, wall, logo), sprite blocks of the C64 version (probably unused now), colour gradients | 2, 18, 27 |
+| | `sprites16.inc`, `sprites640.inc` | 16-colour sprites (ball, paddle, capsule, shot), sprites for 640 × 400 | 75, 38 |
+| | `titelmusik.inc` | title music | 45 |
+
+Prallball takes well over 1300 blocks together. There is little room left on the disk for your own files; use a separate D81 for them (see below).
 
 ## hello.asm: the smallest program
 
@@ -61,7 +83,7 @@ Good for learning: including song data and a play routine, the raster line as a 
 | Size | source about 224 KB (7500 lines), assembled about 54 KB |
 | Shows | full-colour characters, 16-colour sprites, raster interrupt, four SIDs, DMA audio |
 
-A ball-and-paddle game with 24 levels: the ball bounces off walls, paddle and bricks; when all destructible bricks are gone, the next level begins. Controls: joystick in port 2 **or** keyboard (Z left, X right, space bar fire, R switches the resolution between 320 × 200 and 640 × 400, RUN/STOP aborts to the title). The game writes the high-score list to the file `PRALL.HS` on device 8.
+A ball-and-paddle game with 24 levels: the ball bounces off walls, paddle and bricks; when all destructible bricks are gone, the next level begins. Controls: joystick in port 2 **or** keyboard (Z left, X right, space bar fire, R switches the resolution between 320 × 200 and 640 × 400, RUN/STOP aborts to the title; this holds only inside the game, because the game polls the key itself. A program without such a check can only be left with RESTORE). The game writes the high-score list to the file `PRALL.HS` on device 8.
 
 The example shows how a larger program is built from several files: the header comment of `prallball.asm` describes every section. The file is large; the editor holds up to 768 KB. When assembling, VC65 reads the include files from the disk. For test versions, insert a line `.const NAME = value` at the start of the file before the includes (for example `.const AUTOPLAY = 1`, then the computer plays by itself); the names are in the header comment.
 

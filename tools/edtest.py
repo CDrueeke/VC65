@@ -91,9 +91,11 @@ def asc2scr(c):
     if c < 0x40: return c
     if c == 0x40: return 0
     if c < 0x5b: return c
+    if c == 0x5f: return 0x64        # _ -> unterer Strich (Bildschirmcode $64; $1F waere ein Pfeil nach links)
     if c < 0x60: return c - 0x40
     if c == 0x60: return 0x2e
     if c < 0x7b: return c - 0x60
+    if c == 0x7c: return 0x5d        # | -> Senkrechtstrich
     return 0x2e
 
 

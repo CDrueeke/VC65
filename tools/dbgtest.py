@@ -107,6 +107,21 @@ def main():
     ok = st and int(st[6], 16) < 0x3000 and "brk" not in " ".join(r[3:12])
     print("ok   " if ok else "DIFF ", "reste nach programmende", title, st)
     bad += 0 if ok else 1
+    # Markierung: ein Haltepunkt in Zeile 7 (sta) erscheint in der Disassemblierung mit * in Spalte 0, der PC-Zeile steht > (sonst Leerzeichen)
+    n = I.run(PROG.encode(), [ASM] + [DOWN] * 6 + [BP, DBG])
+    r = rows(n)
+    hit = [l for l in r[5:15] if l[1:5] == f"{addr[7]:04x}"]
+    pcl = r[5]
+    ok = len(hit) == 1 and hit[0][0] == "*" and pcl[0] == ">" and all(l[0] == " " for l in r[6:15] if l[1:5] != f"{addr[7]:04x}")
+    print("ok   " if ok else "DIFF ", "markierung", repr(pcl[:12]), [h[:12] for h in hit])
+    bad += 0 if ok else 1
+    # Regression: Einzelschritt auf eine Adresse mit Haltepunkt: Haltepunkt und Zwischenhaltepunkt liegen auf derselben Adresse; das BRK-Byte darf nicht
+    # im Speicher stehen bleiben (die Disassemblierung zeigt sonst "brk" statt des Befehls und das Programm entgleist)
+    n = I.run(PROG.encode(), [ASM] + [DOWN] * 3 + [BP, DBG, STEP])
+    r = rows(n)
+    ok = "ldx" in r[5] and "brk" not in " ".join(r[5:9])
+    print("ok   " if ok else "DIFF ", "schritt auf haltepunkt", repr(r[5][:30]))
+    bad += 0 if ok else 1
     # Notfalltaste: ein NMI (CIA-2-Zeitgeber) unterbricht eine Endlosschleife; der Debugger zeigt die unterbrochene Stelle
     path = os.path.join(ROOT, "build", "dbg_nmi.asm")
     open(path, "w").write(NMIPROG)
@@ -147,7 +162,7 @@ def main():
                                   ("programmbild", [ASM, DBG, CONT, 0x56], "zweite zeile", "VC65 Debugger")):
         I.run(VPROG.encode(), keys, shot=os.path.join(ROOT, "build", "dbg_v.png"))
         dump = open(os.path.join(ROOT, "build", "xrun.screen")).read()
-        ok = want in dump and deny not in dump
+        ok = want.lower() in dump.lower() and deny.lower() not in dump.lower()    # das Programm laeuft im BASIC-Zeichensatz (Grossschrift), seit vor dem Start IOINIT/SCINIT laufen
         print("ok   " if ok else "DIFF ", name, "" if ok else dump[:200].replace("\n", " | "))
         bad += 0 if ok else 1
     os.environ["XT"] = "30"

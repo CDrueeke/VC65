@@ -160,6 +160,7 @@ dv_v400off:
 dv_stop:
         lda dv_shown
         bne dvp_r
+        jsr ide_sidoff              ; Klang aus (SID und DMA-Audio), solange das Programm angehalten ist (Haltepunkt, Notfalltaste)
         lda #<DV_T
         ldx #>DV_T
         jsr dv_save

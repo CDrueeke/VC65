@@ -3,7 +3,7 @@
 
 German version: [../de/01-einstieg.md](../de/01-einstieg.md). Back to the [overview](README.md).
 
-This guide describes the **prerelease 0.1.1-Alpha** of VC65. It is not yet released. Much of it has so far only been tested in the Xemu emulator; the section [Status and limits](#status-and-limits) lists what is still unchecked on a real device.
+This guide describes the **prerelease 0.1.2-Alpha** of VC65. It is not yet released. Much of it has so far only been tested in the Xemu emulator, and a first run by hand worked on a real MEGA65; the section [Status and limits](#status-and-limits) lists what is still unchecked on a real device.
 
 ## What VC65 is
 
@@ -70,12 +70,12 @@ The project drive starts as 8. **Ctrl+A** switches between 8 and 9 (message `Pro
 
 ## Status and limits
 
-**Prerelease 0.1.1-Alpha.** Everything in VC65 runs in the **Xemu** emulator and passes its tests there. **Nothing of it is completely checked on a real MEGA65.** The guide marks the points that are especially open with the note "tested only in the Xemu emulator, unchecked on the real device":
+**Prerelease 0.1.2-Alpha.** Everything in VC65 runs in the **Xemu** emulator and passes its tests there. A first run by hand was made on a real MEGA65 (R6, core 0.97.2, ROM V920413): start, editor, menu, loading, building, running, RESTORE, debugger and quitting work; the known defects are listed in [chapter 10](10-troubleshooting.md). **Not everything is completely checked on a real MEGA65, though.** The guide marks the points that are especially open with the note "tested only in the Xemu emulator, unchecked on the real device":
 
 - the **HELP key** (key code `$84`) and with it the **menu** and all menu entries, likewise the **ESC key** and the function keys (VC65 switches off the KERNAL function-key assignment at start),
 - the **50-line screen** with header lines, problems bar and colors,
 - **loading the file `VC65T`** at start,
-- the **automatic check** on line change (speed),
+- the **automatic check** during pauses (speed),
 - **two D81** (system disk and project drive) and switching with Ctrl+A,
 - the **emergency key RESTORE**,
 - the debugger keys and the `BRK` and KERNAL paths,

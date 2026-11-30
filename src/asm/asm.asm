@@ -215,6 +215,15 @@ as_pass:
         lda #$00
         sta orgs
         jmp chips_enter             ; (endet bei al_line)
+; as_line: eine einzelne Zeile ausserhalb eines Durchlaufs uebersetzen (IDE: ide_lcheck, Pruefung grosser Texte). Eingabe: SRC = Zeile
+; (0-terminiert), OUTP = Wegwerfbereich, PC, inpass = 1; Symbole, Makros und Variablen vom letzten Durchlauf bleiben stehen (es wird
+; nichts zurueckgesetzt). Fehler landen in der Fehlerliste (ercnt). Kehrt am Zeilenende (0) zurueck, Aufruf per JSR.
+as_line:
+        tsx
+        stx asp2
+        lda #$01
+        sta orgs                    ; Marken und Ausgabe sind erlaubt (kein E300)
+        jmp al_line
         ; ---- Zeilenschleife: eine Quelltextzeile je Durchlauf durch al_line ----
 al_line:
         ; Debugger-Zeilentabelle: schliesst die vorige Zeile ab, wenn Ausgabe entstand

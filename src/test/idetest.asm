@@ -54,6 +54,8 @@ tld:    jsr ed_lend
         sta disp_keyv
         lda #>(script_key)
         sta disp_keyv + 1
+        lda #$01
+        sta ide_up                  ; wie main: ab hier zeigt ide_busy Hinweise
         jsr ed_run
         lda #$00                    ; Ausgabe (Attic $0850_0000, hoechstens 4 KB) nach $0004_0000 kopieren
         sta E1
@@ -139,7 +141,16 @@ script_key:                         ; Zeiger im Speicher (kpa), die Zeropage geh
         inc kpa
         bne sk_r
         inc kpa + 1
-sk_r:   rts
+sk_r:   cmp #$fd                    ; $FD = Hinweis zeigen (ide_busy, Nummer 3 "Saving file ..."), dann naechste Taste
+        bne sk_f
+        lda #$03
+        jsr ide_busy
+        jmp script_key
+sk_f:   cmp #$fe                    ; $FE = "Ruhe": die Pruefung bei Ruhe (ide_idle) wie nach einer Wartezeit ausloesen, dann naechste Taste
+        bne sk_k
+        jsr ide_idle
+        jmp script_key
+sk_k:   rts
 sk_stop: lda snapd
         bne sk_s2
         lda #$01                    ; Skript zu Ende: Bild einmal nach $0004_1000 sichern (Bank 4 unterhalb des Abbilds)
@@ -192,7 +203,11 @@ sd_b:   lda [E1],z
         inc E2 + 1
         dex
         bne sd_p
-sk_s2:  lda #$03
+sk_s2:  lda hp                      ; Skript zu Ende: als gespeichert gelten, damit das letzte STOP (Rueckgabe $03) sofort beendet
+        sta ed_shp
+        lda hp + 1
+        sta ed_shp + 1
+        lda #$03
         rts
 snapd:  .byte 0
 .include "../asm/zp.asm"

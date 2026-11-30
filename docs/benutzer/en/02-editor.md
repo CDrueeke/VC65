@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 2 Editor
 
-German version: [../de/02-editor.md](../de/02-editor.md). Back to the [overview](README.md). Prerelease 0.1.1-Alpha.
+German version: [../de/02-editor.md](../de/02-editor.md). Back to the [overview](README.md). Prerelease 0.1.2-Alpha.
 
 > **Note:** All key codes are provisional. The editor is tested only in the Xemu emulator, unchecked on the real device. This applies especially to the HELP key (code `$84`), the menu and the 50-line screen.
 
@@ -15,11 +15,11 @@ The editor shows 80 × 50 characters. From top to bottom:
 |---|---|
 | 0 | **Command bar** (light blue): `VC65  File  Edit  Search  Build  Debug` and `ESC or HELP: Menu` at the right |
 | 1 | **File line**: name of the file (or `(no name)`) and the project drive at the right |
-| 2 onward | **Text** with five columns of line numbers and a vertical bar after them |
+| 2 onward | **Text** with four digits of line number; the fifth column shows a vertical bar, `>` on the cursor line and `*` at a breakpoint |
 | 4 rows | **Problems bar**: heading `Problems` and up to three entries of the last assembly |
 | last | **Status line**: messages and input lines; at the right the cursor position `L nnnn C nnnn` (L = line, C = column) |
 
-The cursor line carries a `>` and a yellow line number. A selection is shown inverted. While you type, the text is colored: comments, text, numbers, directives, labels and instructions each have their own color.
+The cursor line carries a `>` and a yellow line number. A line with a **breakpoint** (Ctrl+G, see [chapter 5](05-debugger.md)) carries a red `*` behind the line number and a red background behind the line number. If you change the text, all breakpoints and with them the marks are removed. A selection is shown inverted. While you type, the text is colored: comments, text, numbers, directives, labels and instructions each have their own color.
 
 Lines with errors are colored **red** (at most 16 lines). In the problems bar errors are red (for example `E205 line 10 col 13`) and warnings yellow (`W206 …`); without entries it says `No problems`. More in [chapter 4](04-build-and-run.md).
 
@@ -54,7 +54,7 @@ The table shows the editor keys. Commands for building, running and the debugger
 | Ctrl+K (`$0B`) | save file |
 | Ctrl+A (`$01`) | project drive 8 / 9 |
 | ESC / HELP (`$84`) | open the menu (ESC also closes it) |
-| STOP | end VC65 |
+| STOP (also Ctrl+C, both code `$03`) | end VC65; with unsaved changes the message `Unsaved changes: press STOP again to quit` appears first, a second STOP ends it, any other key carries on. After ending, BASIC shows `VC65 ENDED.` |
 
 ## Selection, copy, undo
 
@@ -68,7 +68,7 @@ The table shows the editor keys. Commands for building, running and the debugger
 
 ## Find, replace, go to
 
-**Find (F1):** The status line shows `Find:  …` with the last pattern to edit (at most 32 characters). Return accepts, STOP cancels. The search starts after the cursor and wraps around the end of the text; upper and lower case do not matter. On a hit the cursor stands on it; otherwise it stays where it was. **F2** finds the next hit, **F4** searches backwards.
+**Find (F1):** The status line shows `Find:  …` with the last pattern to edit (at most 32 characters). Return accepts, STOP or ESC cancels. The search starts after the cursor and wraps around the end of the text; upper and lower case do not matter. On a hit the cursor stands on it; otherwise it stays where it was. **F2** finds the next hit, **F4** searches backwards.
 
 **Replace (menu Search > Replace):** Two input lines, `Find:` and `Replace`. **All hits from the cursor to the end of the text** are replaced (no wrap-around, case ignored). The message is `n replaced`. Each replacement can be undone step by step.
 
@@ -108,7 +108,7 @@ The **ESC** or **HELP** key opens a menu with drop-down fields. **Left/right** c
 
 ## Load and save
 
-**Load (Ctrl+O)** and **save (Ctrl+K)** open the input line `File:  …` with the last used name. Return runs it, STOP cancels.
+**Load (Ctrl+O)** and **save (Ctrl+K)** open the input line `File:  …` with the last used name. Return runs it, STOP or ESC cancels.
 
 - Only file names without folders, at most 16 characters; on load the extension is part of the name (for example `hello.asm`); lower-case letters become capitals for the drive.
 - The files are on the **project drive** (8 or 9, see [chapter 6](06-projects-and-files.md)).

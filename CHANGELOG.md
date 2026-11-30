@@ -5,6 +5,26 @@ Die Versionsnummer hat die Form `MAJOR.MINOR.PATCH` mit Zusatz (`-alpha`). Solan
 
 ## Unveröffentlicht
 
+## 0.1.2-alpha
+
+Erster Durchlauf am echten MEGA65 (R6, Core 0.97.2, ROM V920413) von Hand und die dabei gefundenen Korrekturen. Weiterhin gilt: nicht alles ist am Gerät geprüft.
+
+### Behoben
+- **Beenden nach einem Programmlauf** (Strg+R, Rückkehr mit RESTORE oder Programmende, dann STOP): stürzte am Gerät mit `BRK` ab, weil das Endstück in dem von Bank 0 überschriebenen Abbild lief. Es wird jetzt in einen geschützten Bereich kopiert und läuft dort.
+- **Beenden:** BASIC meldete `?BREAK IN 10` (die gedrückte STOP-Taste setzt das STOP-Flag); der Bildschirm war nicht sauber. Jetzt Standardpalette, IOINIT/SCINIT, STOP-Flag gelöscht; danach steht `VC65 ENDED.`.
+- **Prüfung bei Ruhe** lief am Gerät nicht (Jiffy-Zähler läuft im MEGA65-KERNAL nicht): jetzt über die Rasterzeile; bei Texten über 16 KB wird nur die geänderte Zeile geprüft.
+- **Anzeige** von `_` und `|` im Editor (vorher Pfeil nach links bzw. Punkt); **Ton** aus nach dem Anhalten im Debugger und bei RESTORE.
+- **Probleme-Leiste** zeigte Reste früherer Texte und lag im Bereich der Zwischenablage; **Programme über `$FFFF`** werden abgewiesen; Puffergrenzen beim Einfügen; Zeichenmüll beim Bau mit fehlenden Include-Dateien; Zustand der Prüfung (`ide_lcheck`) wird gesichert und wiederhergestellt.
+- **Programmstart:** IOINIT/SCINIT vor dem Start; die Programme starten im BASIC-Zeichensatz wie unter BASIC.
+
+### Geändert
+- **STOP** beendet bei ungespeicherten Änderungen erst nach Rückfrage; **ESC** bricht Eingabezeilen ab.
+- **Hinweise bei langen Vorgängen:** blinkender Kasten in der Bildmitte (`Loading file …`, `Building …`, `… please wait`); der Start meldet jeden Schritt in einer eigenen Zeile.
+
+### Bekannte Mängel
+- Am Gerät kann nach dem Start eines Programms ein dünner roter senkrechter Strich im Bild stehen bleiben (etwa ein Pixel breit, im linken Viertel, auch nach dem Beenden von VC65; optisch, Ursache nicht gefunden, bis Reset).
+- Das Übersetzen großer Texte dauert am Gerät 20 bis 30 Sekunden (Prallball), in Xemu etwa 4 Sekunden.
+
 ## 0.1.1-alpha
 
 Fehlerkorrekturen und Feinschliff; Funktionsumfang wie 0.1.0-alpha. Weiterhin nur im Emulator Xemu getestet.

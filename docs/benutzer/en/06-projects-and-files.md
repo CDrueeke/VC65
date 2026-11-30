@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 6 Projects and files
 
-German version: [../de/06-projekte-und-dateien.md](../de/06-projekte-und-dateien.md). Back to the [overview](README.md). Prerelease 0.1.1-Alpha.
+German version: [../de/06-projekte-und-dateien.md](../de/06-projekte-und-dateien.md). Back to the [overview](README.md). Prerelease 0.1.2-Alpha.
 
 > **Note:** Working with two D81 and switching the drives with Ctrl+A are tested only in the Xemu emulator (system disk in drive 8, project disk in drive 9), unchecked on a real MEGA65. This also applies to inserting two images and the KERNAL's device switching.
 
@@ -35,6 +35,6 @@ This version works with **one** file in the editor and without a project file. T
 
 ## Examples
 
-The release includes the **examples disk** `VC65-Beispiele-….d81` with four programs from VintageCoder, ready as source without editors and tools: `hello.asm` (smallest program), `paldemo.asm` (256-colour palette), `musicdemo.asm` (tracker song on four SID chips) and `prallball.asm` (complete game, about 224 KB of source). Everything that is made with editors there (palette, song, sprites, characters, levels) is on the disk as `.byte` in include files. Mount the disk as drive 9, Ctrl+A, Ctrl+O and the name of the main file including its extension (for example `prallball.asm`), Ctrl+E, Ctrl+R. Description: `examples/README.md` and `examples/prallball/README.md` in the repository. Checked in Xemu (as of 2026-11-24): every example can be loaded from the disk and assembled, the result is byte for byte equal to the output of `vcc`, and the programs run (Ctrl+R). In addition cputest, jumprun and tiles_demo (five main files) from the example collection of VintageCoder assemble too. Nothing of this is checked on a real MEGA65. VC65 does not convert media files (`.vcsprite` etc.).
+The release includes the **examples disk** `VC65-Beispiele-….d81` with four programs from VintageCoder (21 files, list in [chapter 9](09-examples.md)), ready as source without editors and tools: `hello.asm` (smallest program), `paldemo.asm` (256-colour palette), `musicdemo.asm` (tracker song on four SID chips) and `prallball.asm` (complete game, about 224 KB of source). Everything that is made with editors there (palette, song, sprites, characters, levels) is on the disk as `.byte` in include files. Mount the disk as drive 9, Ctrl+A, Ctrl+O and the name of the main file including its extension (for example `prallball.asm`), Ctrl+E, Ctrl+R. Description: `examples/README.md` and `examples/prallball/README.md` in the repository. Checked in Xemu (as of 2026-11-24): every example can be loaded from the disk and assembled, the result is byte for byte equal to the output of `vcc`, and the programs run (Ctrl+R). In addition cputest, jumprun and tiles_demo (five main files) from the example collection of VintageCoder assemble too; these three are not on the delivered disk. On a real MEGA65 only Prallball was checked by hand (load, assemble, run); nothing else. VC65 does not convert media files (`.vcsprite` etc.).
 
 System files, templates and examples that VC65 ships are under MIT-0 and may be used without conditions (see [LICENSING.md](../../../LICENSING.md), German).

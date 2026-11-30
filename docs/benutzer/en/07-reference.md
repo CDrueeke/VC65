@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 7 Reference
 
-German version: [../de/07-referenz.md](../de/07-referenz.md). Back to the [overview](README.md). Prerelease 0.1.1-Alpha.
+German version: [../de/07-referenz.md](../de/07-referenz.md). Back to the [overview](README.md). Prerelease 0.1.2-Alpha.
 
 > **Note:** All key codes are provisional and unchecked on a real MEGA65; the HELP key (`$84`), ESC, the function keys (VC65 switches off the KERNAL function-key assignment at start) and the menu are tested only in the Xemu emulator.
 
@@ -9,7 +9,7 @@ German version: [../de/07-referenz.md](../de/07-referenz.md). Back to the [overv
 
 | Key | Key code | Effect |
 |---|---|---|
-| STOP | `$03` | end VC65 (in input lines and in the menu: cancel) |
+| STOP | `$03` | end VC65, with unsaved changes only after a confirmation (second STOP); in input lines and in the menu: cancel (in input lines also ESC and HELP) |
 | F1 | `$85` | find (input line) |
 | F2 | `$89` | find next |
 | F3 | `$86` | go to line (input line) |

@@ -33,14 +33,14 @@ Der AUSGABEORDNER muss leer sein oder nicht existieren; nichts wird ueberschrieb
 
 Beispiele:
   tools/export-update.sh /tmp/vc65-update
-  tools/export-update.sh --verify --message "VC65 0.1.1-alpha" ~/Development/export-update-vc65
+  tools/export-update.sh --verify --message "VC65 0.1.2-alpha" ~/Development/export-update-vc65
   tools/export-update.sh --base /tmp/vc65-export /tmp/vc65-update     (Probe gegen einen lokalen Stand)
 
 Danach (nur der Projektinhaber, von Hand; das Skript tut nichts davon):
   cd AUSGABEORDNER
   git log --oneline -3 && git show --stat HEAD       (Aenderungen ansehen)
-  git tag -a v0.1.1-alpha -m "VC65 0.1.1-alpha"          (Tag, falls es ein Release ist)
-  git push origin main v0.1.1-alpha                        (origin ist der oeffentliche Stand; bei --base mit Pfad vorher:
+  git tag -a v0.1.2-alpha -m "VC65 0.1.2-alpha"          (Tag, falls es ein Release ist)
+  git push origin main v0.1.2-alpha                        (origin ist der oeffentliche Stand; bei --base mit Pfad vorher:
                                                       git remote set-url origin https://github.com/CDrueeke/VC65.git)
 Rueckgabewert 0 = Commit angelegt oder nichts zu tun; sonst Funde oder Fehler.
 EOF

@@ -27,5 +27,6 @@ xo_tab:                             ; Sprungtabelle: jeder Eintrag genau 3 Byte 
         jmp xo_build                ; 8  Hinweis "Building ..." (Strg+E)
         jmp xo_vstd                 ; 9  Standardzustand des VIC-IV beim Start merken
         jmp xo_logo                 ; 10 Logo und Version (Startbild, Menue File > About)
+        jmp xo_palstd               ; 11 nur die Standardpalette (ohne VIC-Register), fuer das Beenden (vc65.asm)
 .include "../editor/fmt.asm"        ; Ausrichten (Format) des Quelltextes
 .include "../editor/xtools.asm"

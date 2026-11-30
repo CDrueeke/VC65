@@ -97,6 +97,9 @@ def main():
     prg = os.path.join(out, "VC65")
     vs = os.path.join(out, "vc65.vs")
     tab = build_tables(out)
+    # Diagnosebau: VC_DIAG=1 tools/build_ide.py ... setzt VC_DIAG (Schrittmarken dg/dgb, siehe src/ide/diag.asm)
+    flags = "VC_DIAG = 1\n" if os.environ.get("VC_DIAG") else "; VC_DIAG aus\n"
+    open(os.path.join(ROOT, "build", "diagflag.asm"), "w").write(flags)
     r = asmtest.run([asmtest.VCC, "asm", os.path.join(ROOT, "src/ide/vc65.asm"), "--target", "mega65", "--data-dir", asmtest.DATA,
                      "-o", prg, "--labels", vs])
     if r.returncode != 0:
@@ -104,6 +107,13 @@ def main():
     end = 0x2001 + os.path.getsize(prg) - 2
     if end > 0xd000:      # BASIC kann das PRG nur bis $CFFF laden (darueber ist die Ein-/Ausgabe sichtbar); ab $D000 liegt das 50-Zeilen-Bild
         raise SystemExit(f"VC65 zu gross: endet bei ${end:04x}, Grenze $D000")
+    lab = {}
+    for l in open(vs):
+        m = re.match(r"al\s+C:([0-9a-fA-F]+)\s+\.?(\S+)", l)
+        if m: lab[m.group(2)] = int(m.group(1), 16)
+    brl = lab.get("BR_LEN", 0)       # Bruecke in Bank 0 ab $1648: muss unterhalb $1800 enden (Puffer ab $1800); boot kopiert sie in zwei Schleifen (BR_LEN > 256, mod 256 <> 0)
+    if not (256 < brl and brl % 256 != 0 and 0x1648 + brl <= 0x1800):
+        raise SystemExit(f"Bruecke unzulaessig: BR_LEN = {brl} (muss > 256, nicht durch 256 teilbar und $1648 + BR_LEN <= $1800 sein)")
     ov = build_overlay(vs, out)
     xo = build_xoverlay(out)
     ao = build_aoverlay(vs, out)

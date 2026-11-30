@@ -23,6 +23,8 @@
 ; Invariante: Die Bruecke liegt in Bank 0 und ist in beiden Abbildungen sichtbar (MAPX blendet nur Bloecke 1-5 um), darum
 ; kann sie die Abbildung umschalten, ohne dass der laufende Befehlsstrom verschwindet.
 ; =====================================================================================================================
+; Diagnose (Makros dg/dgb, ide_crash): siehe diag.asm
+.include "diag.asm"
 BR      = $1648                     ; Bruecke in Bank 0 (zwischen den Puffern $1200-$1648 und $1800)
 OV_TRAP = $e003                     ; Einsprung des Debugger-Overlays: Sprungtabelle von VC65D beginnt bei $E000, Eintrag 1 (JMP) bei +3
 VARR    = $12e0                     ; Variablen der Falle (Bank 0)
@@ -31,7 +33,27 @@ MAPX    = $e4                       ; MAP-X: Bits 7-4 = Blockfreigabe 3,2,1,0 (B
 MAPZ    = $f4                       ; Bloecke 4-7 ($8000-$FFFF) -> +$40000: Bank 4 liefert $C000-$FFFF (Overlay VC65D ab $D000, Vektoren)
 
 ; boot: Einsprung aus BASIC (SYS). Laeuft noch in Bank 0 mit Standardabbildung. Eingabe: keine. Kehrt nicht zurueck (jmp main).
-boot:   sei                         ; waehrend Kopieren/Umschalten keine Interrupts (Vektor $FFFE waere nach MAP nicht das ROM)
+boot:   sei 
+        dgb 1
+                        ; waehrend Kopieren/Umschalten keine Interrupts (Vektor $FFFE waere nach MAP nicht das ROM)
+        lda $ba                     ; HAERTUNG: Geraetenummer, von der BASIC VC65 geladen hat (KERNAL FA): VC65T, Overlays und Bibliotheken kommen von dort
+        cmp #$08                    ; (nur 8 oder 9, weil Strg+A zwischen 8 und 9 umschaltet; sonst bleibt es bei 8). Die Zellen liegen im Abbild und
+        bcc bt_nd                   ; werden mit ihm nach Bank 4 kopiert.
+        cmp #$0a
+        bcs bt_nd
+        sta ed_sdev
+        sta ed_fdev
+bt_nd:  ldx #$00                    ; HAERTUNG: sofort sichtbar machen, dass VC65 laeuft (Kopieren, Laden von VC65T und der Overlays dauert auf echter Hardware Sekunden)
+bt_mg:  lda bt_msg,x
+        beq bt_md
+        phx
+        jsr $ffd2                   ; CHROUT (Standardabbildung, B = 0): BASIC-Bildschirm
+        plx
+        inx
+        bne bt_mg
+        beq bt_md
+bt_msg: .byte 13, "VC65 STARTING, PLEASE WAIT", 13, "COPYING PROGRAM TO BANK 4 ...", 13, 0
+bt_md:
         lda #<bridge_src            ; Bruecke kopieren (BR_LEN Byte)
         sta $f8
         lda #>bridge_src
@@ -52,6 +74,7 @@ bt_c2:    lda ($f8),y               ; Rest: Y laeuft von 0 bis <BR_LEN (setzt BR
         iny
         cpy #<(BR_LEN)
         bne bt_c2
+        dgb 2
         ldx #BR3_LEN - 1            ; Variablen der Falle kopieren
 bt_c4:  lda bridge3_src,x
         sta VARR,x
@@ -62,6 +85,7 @@ bt_c3:  lda bridge2_src,x
         sta DBGR,x
         dex
         bpl bt_c3
+        dgb 3
         lda #$00                    ; Abbild $2000.. (Bank 0) nach $0004_2000 kopieren, beides ueber 32-Bit-Zeiger
         sta $f8                     ; Quelle [$f8..$fb] = $0000_2000 (Byte 3 = $ff-Slot wird unten auf 0 gesetzt)
         sta $fc
@@ -100,6 +124,13 @@ bt_v:   lda #<ide_rti
         inz
         cpz #$06
         bne bt_v
+        lda #<ide_crash             ; IRQ/BRK-Vektor ($FFFE) auf den Absturz-Handler: in der IDE sind Interrupts gesperrt, ein BRK dort ist ein Absturz
+        ldz #$04
+        sta [$fc],z
+        lda #>ide_crash
+        inz
+        sta [$fc],z
+        dgb 4
         lda #$00                    ; IDE-Abbildung: ab hier ist Bank 4 sichtbar
         ldx #MAPX                   ; (A,X: Bloecke 0-3 der Abbildung; Y,Z: Bloecke 4-7; siehe MAP-Befehl des 45GS02)
         ldy #$00
@@ -147,6 +178,8 @@ kcall:  sta kc_a
         ldz #$00                    ; das KERNAL erwartet Z = 0
         jsr kc_go                   ; indirekter Sprung (jmp (kc_t)) mit JSR-Rueckadresse
         php                         ; Flags sichern (kide veraendert sie)
+        sei                         ; HAERTUNG: das KERNAL kann Interrupts freigegeben haben. Sofort sperren, BEVOR die IDE-Abbildung eingestellt wird: in der IDE-Abbildung
+                                    ; zeigt der IRQ-Vektor ($FFFE) nicht ins ROM, ein IRQ in diesem Fenster ginge ins Leere (frueher: ide_rti, nur zufaellig harmlos)
         sta kc_a
         stx kc_x
         sty kc_y
@@ -155,12 +188,12 @@ kcall:  sta kc_a
         jsr kide
         ldz kc_z
         lda kc_p
+        ora #$04                    ; I-Flag bleibt gesetzt (siehe oben): die IDE laeuft mit gesperrten Interrupts, auch kein Fenster zwischen plp und sei
         pha
         lda kc_a
         ldx kc_x
         ldy kc_y
-        plp                         ; Flags des KERNAL wiederherstellen
-        sei                         ; das KERNAL kann Interrupts freigeben; in der IDE-Abbildung duerfen sie nicht ankommen
+        plp                         ; Flags des KERNAL wiederherstellen (Carry = Fehler), Interrupts bleiben gesperrt
         rts
 kc_go:  jmp (kc_t)                  ; "JSR indirekt": ruft per kc_go die Adresse in kc_t auf
 
@@ -253,8 +286,9 @@ KREADST: pha                        ; KERNAL READST ($FFB7)
         pla
         jmp kcall
 
-; kgetin: auf eine Taste warten. Ausgabe: A = Tastencode (nie 0). Das Basisregister B wird gesichert und auf 0 gestellt (das KERNAL
-; rechnet mit Zeropage $00xx), Interrupts sind nur waehrend des Wartens frei (Tastaturabfrage im IRQ).
+; kernal_getin: Tastenabfrage OHNE zu warten (die Warteschleife mit Ruhe-Erkennung ist ide_getkey in ide.asm). Ausgabe: A = Tastencode, 0 = keine
+; Taste. Das Basisregister B wird gesichert und auf 0 gestellt (das KERNAL rechnet mit Zeropage $00xx), Interrupts sind nur waehrend
+; der Abfrage frei (Tastaturabfrage im IRQ). kb_ti = Rasterzeile $D012 bei der Abfrage (fuer die Ruhe-Erkennung).
 kernal_getin:
         tba                         ; B (Basisseite) retten
         sta kb_b
@@ -263,14 +297,15 @@ kernal_getin:
         jsr kdefault
         ldz #$00                    ; KERNAL erwartet Z = 0
         cli                         ; nur hier sind Interrupts frei: der IRQ liest die Tastatur in den Tastaturpuffer
-kb_l:   jsr $ffe4                   ; GETIN
-        beq kb_l                    ; 0 = keine Taste, weiter warten
+        jsr $ffe4                   ; GETIN
         sei
-        sta kb_k                    ; Taste zwischenspeichern (jsr kide verdirbt A)
+        pha                         ; Taste merken (jsr kide verdirbt A)
+        lda $d012                   ; Rasterzeile des VIC: Zeitgeber fuer die Ruhe-Erkennung (der Jiffy-Zaehler $A2 laeuft im MEGA65-KERNAL nicht)
+        sta kb_ti
         jsr kide
         lda kb_b
         tab
-        lda kb_k
+        pla
         rts
 
 ; krun: Testprogramm bei kr_t aufrufen. Eingabe: kr_t = Startadresse (Bank 0). Rueckkehr entweder durch RTS des Programms oder (Falle,
@@ -327,7 +362,7 @@ kc_y:   .byte 0
 kc_z:   .byte 0
 kc_p:   .byte 0
 kb_b:   .byte 0
-kb_k:   .byte 0
+kb_ti:  .byte 0                     ; Rasterzeile ($D012) bei der letzten Abfrage
 kr_b:   .byte 0
 kr_t:   .word 0
 kr_sp:  .byte 0

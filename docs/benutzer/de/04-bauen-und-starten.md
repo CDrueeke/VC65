@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 4 Bauen und Starten
 
-Englische Fassung: [../en/04-build-and-run.md](../en/04-build-and-run.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.1-Alpha.
+Englische Fassung: [../en/04-build-and-run.md](../en/04-build-and-run.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.2-Alpha.
 
 > **Hinweis:** Bauen, Starten und die Notfalltaste sind nur im Emulator Xemu getestet, am echten Gerät ungeprüft. Das gilt besonders für die automatische Prüfung, das 50-Zeilen-Bild und die RESTORE-Taste.
 
@@ -28,14 +28,15 @@ Die Ladeadresse der Ausgabe ist das erste `.org` vor jeder Ausgabe.
 
 ## Automatische Prüfung
 
-Wechselt der Cursor in eine andere Zeile und hat sich der Text seit dem letzten Übersetzen geändert, übersetzt die IDE selbst, **still**: ohne Meldung und ohne Cursorsprung. Probleme-Leiste, rote Zeilen und die Ausgabe sind danach aktuell.
+Hat sich der Text seit dem letzten Übersetzen geändert und Sie machen eine Pause von etwa einer halben Sekunde (keine Taste), prüft die IDE selbst, **still**: ohne Cursorsprung. Beim Tippen und beim Bewegen im Text stört die Prüfung also nicht.
 
 ![Ein Fehler: Probleme-Leiste und Statuszeile nennen Code, Zeile und Spalte; die Zeile ist rot.](../../screenshots/vc65-fehler-50.png)
 
-- Nur bei Texten **unter 16 KB**. Ein Lauf dauert in Xemu rund 0,2 s (mit Systemdatei).
-- Größere Texte übersetzen Sie weiter mit Strg+E.
+- **Texte unter 16 KB:** Die IDE übersetzt den ganzen Text. Probleme-Leiste, rote Zeilen und die Ausgabe sind danach aktuell. Ein Lauf dauert in Xemu etwa 0,1 bis 0,2 s.
+- **Größere Texte:** Die IDE prüft nur die Zeile, die Sie zuletzt geändert haben, auf Syntaxfehler (unbekannter Befehl, falsche Adressierungsart, unbekannte Direktive, Fehler im Ausdruck) und zeigt sie in der Statuszeile an. Das dauert nur Millisekunden. Unbekannte Symbole und Fehler, die vom Zusammenhang abhängen, meldet erst Strg+E; Probleme-Leiste und rote Zeilen ändern sich bei dieser Zeilenprüfung nicht. Die Zeilenprüfung beginnt, nachdem Sie einmal mit Strg+E übersetzt haben.
+- Eine Taste während der Wartezeit bricht die Vormerkung ab: Geprüft wird erst nach der nächsten Pause.
 
-> Nur im Emulator Xemu getestet. Die Geschwindigkeit bei jedem Zeilenwechsel am echten MEGA65 ist ungeprüft; ebenso, ob es spürbar stockt.
+> Nur im Emulator Xemu getestet. Ob die Pause von einer halben Sekunde am echten MEGA65 angenehm ist und wie schnell die Prüfung dort läuft, ist ungeprüft.
 
 ## Programm speichern (Strg+F)
 

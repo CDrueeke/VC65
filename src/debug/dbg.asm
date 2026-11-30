@@ -96,140 +96,7 @@ dt_zp:  lda $00,x                   ; (ktrap/knmi haben B auf 0 gestellt; $00,x 
         txs
         jmp kr_after                ; ... und in die Sitzungsschleife zurueckkehren (kr_after: Vektoren zurueck, Abbildung IDE, RTS)
 
-; dbg_rem: alle eingefuegten BRK entfernen (Original zurueck), Zwischenhaltepunkte loeschen
-; Ein: -. Aus: Bit 7 der Arten geloescht, Zwischenhaltepunkte frei. Veraendert A, X, Z, E1..E3.
-dbg_rem:
-        ldx #$00
-dr_l:   lda dbg_bp + 3,x
-        bpl dr_n                    ; Bit 7 nicht gesetzt: nicht eingefuegt
-        and #$7f
-        sta dbg_bp + 3,x
-        lda dbg_bp,x
-        sta E1                      ; E1 = 32-Bit-Zeiger auf die Adresse in Bank 0 (E1+2, E1+3 = 0)
-        lda dbg_bp + 1,x
-        sta E1 + 1
-        lda #$00
-        sta E1 + 2
-        sta E1 + 3
-        ldz #$00
-        lda dbg_bp + 2,x            ; gemerktes Original zurueckschreiben
-        sta [E1],z
-        lda dbg_bp + 3,x
-        cmp #$02
-        bne dr_n
-        lda #$00                    ; Zwischenhaltepunkt (Art 2): Eintrag freigeben, er gilt nur fuer einen Halt
-        sta dbg_bp + 3,x
-dr_n:   inx
-        inx
-        inx
-        inx
-        cpx #BPALL * 4
-        bne dr_l
-        rts
-
-; dbg_ins: BRK an alle Haltepunkte (nicht an kt_pc) und Zwischenhaltepunkte schreiben
-; Jeder belegte, noch nicht eingefuegte Eintrag: Original nach +2, $00 (BRK) in den Speicher, Bit 7 der Art setzen.
-; Ein: kt_pc. Aus: -. Veraendert A, X, Z, E1..E3.
-dbg_ins:
-        ldx #$00
-di_l:   lda dbg_bp + 3,x
-        beq di_n                    ; frei
-        bmi di_n                    ; schon eingefuegt (Bit 7)
-        cmp #$01
-        bne dq_di_go                ; Art 2 (Zwischenhaltepunkt): immer einfuegen
-        lda dbg_bp,x                ; Haltepunkt an der aktuellen Stelle bleibt draussen
-        cmp kt_pc                   ; (sonst wuerde das Fortsetzen sofort wieder anhalten)
-        bne di_ok
-        lda dbg_bp + 1,x
-        cmp kt_pc + 1
-        beq di_n
-di_ok:  lda dbg_bp + 3,x            ; (A wird gleich ueberschrieben)
-dq_di_go:  lda dbg_bp,x
-        sta E1
-        lda dbg_bp + 1,x
-        sta E1 + 1
-        lda #$00
-        sta E1 + 2
-        sta E1 + 3
-        ldz #$00
-        lda [E1],z
-        sta dbg_bp + 2,x            ; Original merken
-        lda #$00                    ; BRK schreiben
-        sta [E1],z
-        lda dbg_bp + 3,x
-        ora #$80                    ; Bit 7: eingefuegt
-        sta dbg_bp + 3,x
-di_n:   inx
-        inx
-        inx
-        inx
-        cpx #BPALL * 4
-        bne di_l
-        rts
-
-; dbg_atbp: Carry gesetzt, wenn an kt_pc ein Haltepunkt (Art 1) steht
-; Nur die Haltepunkte des Anwenders (BPMAX Eintraege), keine Zwischenhaltepunkte. Veraendert A, X.
-dbg_atbp:
-        ldx #$00
-ab_l:   lda dbg_bp + 3,x
-        and #$7f                    ; Bit "eingefuegt" ausblenden
-        cmp #$01
-        bne ab_n
-        lda dbg_bp,x
-        cmp kt_pc
-        bne ab_n
-        lda dbg_bp + 1,x
-        cmp kt_pc + 1
-        bne ab_n
-        sec
-        rts
-ab_n:   inx
-        inx
-        inx
-        inx
-        cpx #BPMAX * 4
-        bne ab_l
-        clc
-        rts
-
-; dbg_rd16: E1 = Adresse (Bank 0) -> A = hoch, X = tief
-; Liest ein Wort (tief zuerst) aus dem Speicher des Programms. Veraendert A, X, Z, E1+2, E1+3.
-dbg_rd16:
-        lda #$00
-        sta E1 + 2
-        sta E1 + 3
-        ldz #$00
-        lda [E1],z
-        tax
-        inz
-        lda [E1],z
-        rts
-
-; dbg_temp: A = hoch, X = tief: Zwischenhaltepunkt eintragen (ab Adresse $C000 liegt ROM/E/A: nicht moeglich)
-; Sucht einen freien der 4 Zwischenplaetze (ab Eintrag BPMAX); sind alle belegt, passiert nichts. Veraendert A, Y.
-; Eingefuegt wird er erst von dbg_ins (kurz vor dem Fortsetzen).
-dbg_temp:
-        cmp #$c0                    ; ab $C000 ROM/Ein-/Ausgabe: ein BRK im RAM darunter wuerde nie ausgefuehrt
-        bcs dtp_r
-        sta dbg_ta + 1
-        stx dbg_ta
-        ldy #BPMAX * 4
-dtp_l:  lda dbg_bp + 3,y
-        beq dtp_f
-        iny
-        iny
-        iny
-        iny
-        cpy #BPALL * 4
-        bne dtp_l
-dtp_r:  rts
-dtp_f:  lda dbg_ta
-        sta dbg_bp,y
-        lda dbg_ta + 1
-        sta dbg_bp + 1,y
-        lda #$02
-        sta dbg_bp + 3,y
-        rts
+; (dbg_rem, dbg_ins, dbg_atbp und dbg_temp liegen seit 2026-11-27 im Hauptprogramm: src/ide/dbgbp.asm; das Overlay hat dafuer keinen Platz mehr uebrig)
 
 ; dbg_next: A = 0 Einzelschritt (hinein), 1 darueber -> Zwischenhaltepunkte auf allen moeglichen Folgebefehlen
 ; Der Befehl bei kt_pc wird disassembliert (dis_one); je nach Art (dis_flow) kommen als Folgebefehle in Frage:
@@ -355,28 +222,6 @@ dn_n2:  ldx dg_nx
         lda dg_nx + 1
         jmp dbg_temp
 
-; dbg_chkbrk: steht an kt_pc ein echtes BRK (kein Haltepunkt von uns), den Befehl ueberspringen
-; Aufruf vor dbg_ins: alle unsere BRK sind dann entfernt, ein $00 an kt_pc ist also ein BRK des Programms (Bank 0 im Speicher).
-; Das zweite Byte (Signatur) wird mit uebersprungen. Ohne das wuerde das Fortsetzen endlos wieder am selben BRK anhalten.
-dbg_chkbrk:
-        lda kt_pc
-        sta E1
-        lda kt_pc + 1
-        sta E1 + 1
-        lda #$00
-        sta E1 + 2
-        sta E1 + 3
-        ldz #$00
-        lda [E1],z
-        bne dc_r
-        lda kt_pc
-        clc
-        adc #$02
-        sta kt_pc
-        bcc dc_r
-        inc kt_pc + 1
-dc_r:   rts
-
 ; dbg_resume: Testprogramm fortsetzen (siehe Kopf: auf der Stapeltiefe der Sitzungsschleife aufrufen)
 ; Ein: kt_* (Register, PC, SP), DBGZP/DBGSTK, dbg_bp. Aus: Das Programm laeuft (kgo/RTI); zurueck in die Schleife kommt erst
 ; der naechste Halt ueber dbg_trap -> kr_after (mit dem hier gesicherten kr_sp). Kehrt selbst nie normal zurueck.
@@ -427,6 +272,5 @@ rs_zp:  lda DBGZP,x
 
 dbg_stn: .byte 0                    ; Zahl der in DBGSTK gesicherten Stapelbytes (hoechstens $e0)
 dbg_into: .byte 0                   ; dbg_next: 0 = in Unterprogramme hinein, 1 = darueber
-dbg_ta:  .word 0                    ; dbg_temp: Zieladresse (Zwischenablage)
 dg_nx:   .word 0                    ; dbg_next: Adresse des naechsten Befehls
 dg_t:    .word 0                    ; dbg_next: Ruecksprungziel (RTS)

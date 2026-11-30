@@ -22,9 +22,9 @@ LOGO = os.path.join(ROOT, "branding", "vc65-wortmarke.png")
 # Kapitel je Sprache in Lesereihenfolge (Dateinamen ohne .md); README.md ist die Uebersicht und wird zum Inhaltsverzeichnis.
 CHAPTERS = {
     "de": ["01-einstieg", "02-editor", "03-assembler", "04-bauen-und-starten", "05-debugger", "06-projekte-und-dateien", "07-referenz",
-           "08-erstes-programm", "09-beispiele", "10-fehlersuche", "11-fehlercodes", "12-glossar"],
+           "08-erstes-programm", "09-beispiele", "10-fehlersuche", "11-fehlercodes", "12-glossar", "13-speicher-und-debugger"],
     "en": ["01-getting-started", "02-editor", "03-assembler", "04-build-and-run", "05-debugger", "06-projects-and-files", "07-reference",
-           "08-first-program", "09-examples", "10-troubleshooting", "11-error-codes", "12-glossary"],
+           "08-first-program", "09-examples", "10-troubleshooting", "11-error-codes", "12-glossary", "13-memory-and-debugger"],
 }
 LANG = {
     "de": dict(file="VC65-Handbuch", mdir="markdown-handbuch", title="VC65 – Handbuch", sub="Benutzerhandbuch der Entwicklungsumgebung",

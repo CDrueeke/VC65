@@ -50,6 +50,7 @@ SP_DEV  = $ef                       ; Projektlaufwerk 8/9 umschalten (Haken disp
 MSG_SAVED = 1                      ; Meldungen in der Statuszeile (ab Spalte 20), bis zur naechsten Taste
 MSG_LOADERR = 2
 MSG_SAVEERR = 3
+MSG_UNSAVED = 5                     ; "Unsaved changes: STOP again to quit"
 MSG_DYN = 4                         ; freier Text in dz_mbuf (hoechstens 59 Zeichen, mit 0 beendet)
 MSGCOL  = 20
 PROMPTW = 7                         ; Breite der Beschriftung der Eingabezeile
@@ -158,6 +159,11 @@ ed_run: jsr ed_view
 dr_k:   jsr disp_getkey
         jsr disp_map
         beq dr_k
+        cmp #SP_QUIT                ; jede andere Taste nimmt die Rueckfrage zurueck
+        beq dr_kq
+        ldx #$00
+        stx dz_qc
+dr_kq:
         cmp #SP_MENU
         bne dr_nm
         jsr da_menu                 ; A = gewaehlter Befehl (wie eine Taste) oder 0 (Z=0: Befehl, fallt durch auf dr_nm)
@@ -182,6 +188,8 @@ dr_1f:  cmp #SP_FMT
         jmp ed_run
 dr_1g:  cmp #SP_FMTA
         bne dr_1m
+        lda #$05                    ; Hinweis "Aligning text ..." (lange Texte brauchen Sekunden)
+        jsr da_busy
         lda #$01                    ; Werkzeug 1: alles ausrichten
         jsr da_x
         jmp ed_run
@@ -271,7 +279,22 @@ dr_15:  jsr ed_key                  ; zeichnet selbst in den Puffer (A = Editort
         jsr ed_view                 ; Fehlerzeilen neu faerben
 dr_16:  jsr disp_show
         jmp dr_k
-dr_q:   rts
+dr_q:   lda dz_qc                   ; zweites STOP in Folge: beenden
+        bne dr_qx
+        lda hp                      ; ungespeicherte Aenderungen? (hp gegen Stand beim Laden/Speichern)
+        cmp ed_shp
+        bne dr_qa
+        lda hp + 1
+        cmp ed_shp + 1
+        beq dr_qx
+dr_qa:  lda #$01
+        sta dz_qc
+        lda #MSG_UNSAVED
+        sta dz_msg
+        jmp ed_run
+dr_qx:  lda #$00
+        sta dz_qc
+        rts
 
 ; da_*: Sprungstuecke zu den Haken (jmp (Vektor)): ein JSR auf da_x liefert so einen "indirekten JSR"; der RTS des Ziels kehrt zum Aufrufer.
 da_asm: jmp (disp_asmv)
@@ -280,6 +303,7 @@ da_run: jmp (disp_runv)
 da_dev: jmp (disp_devv)
 da_menu: jmp (disp_menuv)
 da_auto: jmp (disp_autov)
+da_busy: jmp (disp_busyv)            ; A = Nummer des Hinweises "... bitte warten" (IDE: ide_busy), damit nie der Eindruck eines Haengers entsteht
 da_x:   jmp (disp_xv)
 da_dbg: jmp (disp_dbgv)
 da_bp:  jmp (disp_bpv)
@@ -293,6 +317,7 @@ disp_asmv: .word disp_noop          ; Haken: uebersetzen (setzt ggf. dz_msg)
 disp_prgv: .word disp_noop          ; Haken: Programm unter ed_oname speichern
 disp_runv: .word disp_noop          ; Haken: Programm starten
 disp_xv: .word disp_noop              ; Haken: Werkzeug A des Werkzeug-Overlays (IDE: ide_xcall)
+disp_busyv: .word disp_noop            ; Haken: Hinweis fuer lange Vorgaenge zeigen (A = Nummer)
 disp_autov: .word disp_noauto          ; Haken: automatische Pruefung bei Zeilenwechsel (C = 1: es wurde uebersetzt)
 disp_menuv: .word disp_nomenu         ; Haken: Menue (chrome.asm)
 disp_devv: .word disp_noop          ; Haken: Projektlaufwerk umschalten
@@ -604,6 +629,8 @@ pr_k:   jsr disp_getkey
         beq pr_k
         cmp #SP_QUIT
         beq pr_x
+        cmp #SP_MENU                ; ESC (und HELP) brechen die Eingabe ebenfalls ab
+        beq pr_x
         cmp #K_RET
         beq pr_ok
         cmp #K_BS
@@ -727,6 +754,8 @@ pr_m6:  lda pbuf,x
         bpl pr_m6
         lda pcnt
         sta ed_repn
+        lda #$06                    ; Hinweis "Replacing ..."
+        jsr da_busy
         jsr ed_repl_all             ; ersetzt ab dem Cursor alles; Anzahl in rp_cnt
         lda #<dz_mbuf               ; Meldung "nnnn replaced" (put_num4: vierstellige Zahl nach dz_mbuf, dann " replaced" ab Byte 4)
         sta ET + 2
@@ -842,8 +871,14 @@ pr_nm:  lda pbuf,x
         lda #MSG_LOADERR
         sta dz_msg
         rts
-pr_sv:  jsr ed_fsave
+pr_sv:  lda #$03                    ; Hinweis "Saving file ..."
+        jsr da_busy
+        jsr ed_fsave
         bcs pr_se
+        lda hp
+        sta ed_shp
+        lda hp + 1
+        sta ed_shp + 1
         lda #MSG_SAVED
         sta dz_msg
         rts
@@ -910,11 +945,12 @@ pd_e:   clc
         inc disp_cur + 1
 pd_f:   jmp disp_flush
 
-mtab_lo:  .byte <msg1, <msg2, <msg3, <dz_mbuf
-mtab_hi:  .byte >msg1, >msg2, >msg3, >dz_mbuf
+mtab_lo:  .byte <msg1, <msg2, <msg3, <dz_mbuf, <msg5
+mtab_hi:  .byte >msg1, >msg2, >msg3, >dz_mbuf, >msg5
 msg1:     .byte "Saved", 0
 msg2:     .byte "Error loading", 0
 msg3:     .byte "Error saving", 0
+msg5:     .byte "Unsaved changes: press STOP again to quit", 0
 ; Beschriftungen der Eingabezeile, je 7 Zeichen (PROMPTW), Reihenfolge = Offsets in pr_lot
 lbl_all:  .byte "Find:  "
           .byte "Line:  "
@@ -938,6 +974,7 @@ dz_mbuf:   .fill 60, 0
 .endif
 pr_lbo:    .byte 0
 dz_msg:    .byte 0
+dz_qc:     .byte 0                      ; 1 = STOP wurde bei ungespeichertem Text schon einmal gedrueckt
 pcnt:      .byte 0
 pd_c:      .byte 0
 .ifndef IDE_BSS

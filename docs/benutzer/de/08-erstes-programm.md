@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 8 Anleitung: Ihr erstes Programm
 
-Englische Fassung: [../en/08-first-program.md](../en/08-first-program.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.1-Alpha.
+Englische Fassung: [../en/08-first-program.md](../en/08-first-program.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.2-Alpha.
 
 Dieses Kapitel führt Schritt für Schritt vom Start von VC65 bis zu einem laufenden Programm, das Sie selbst eingetippt, übersetzt, gestartet und im Debugger angeschaut haben. Sie brauchen dafür nur die beiden Disketten des Pakets (Boot-D81 und Beispiel-D81) und einen MEGA65 oder den Emulator Xemu. Die Einzelheiten zu jedem Schritt stehen in den Kapiteln 1 bis 7; hier geht es um den Ablauf.
 
@@ -17,7 +17,7 @@ Das Programm schreibt den Gruß `HELLO FROM VC65!` auf den Bildschirm und wartet
 
 ## Schritt 1: VC65 starten
 
-1. Legen Sie die Boot-D81 (`VC65-0.1.1-alpha.d81`) als **Laufwerk 8** und die Beispiel-D81 als **Laufwerk 9** ein. Im Emulator Xemu hängen Sie beide Abbilder an die beiden Laufwerke an.
+1. Legen Sie die Boot-D81 (`VC65-0.1.2-alpha.d81`) als **Laufwerk 8** und die Beispiel-D81 als **Laufwerk 9** ein. Im Emulator Xemu hängen Sie beide Abbilder an die beiden Laufwerke an.
 2. Tippen Sie in BASIC `DLOAD"VC65"` und danach `RUN`. VC65 kopiert sich in einen eigenen Speicherbereich (Bank 4) und zeigt das Startbild mit dem Logo.
 3. Eine beliebige Taste führt in den Editor. Er zeigt 80 × 50 Zeichen; oben steht die Befehlsleiste, unten die Dateizeile, die Probleme-Leiste und die Statuszeile ([Kapitel 2](02-editor.md)).
 

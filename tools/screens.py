@@ -24,12 +24,12 @@ def _projekt():
 
 
 SCENES = {
-    "editor": (SRC, NAME + [DOWN] * 8, "Editor: Quelltext mit Faerbung, Zeilennummern, Statuszeile"),
+    "editor": (SRC, NAME + [ASM] + [DOWN] * 8 + [BP], "Editor: Quelltext mit Faerbung, Zeilennummern, Haltepunkt (roter Punkt), Statuszeile"),
     "uebersetzen": (SRC, NAME + [ASM], "Uebersetzen mit Strg+E: Meldung in der Statuszeile"),
     "fehler": (SRC.replace(b"inx", b"inxx"), NAME + [ASM], "Fehler: Meldung mit Code, Zeile und Spalte, Cursor springt in die Zeile"),
     "menue": (SRC, NAME + [HELP, RIGHT_, DOWN_, DOWN_], "Menue (HELP): Aufklappfeld Bearb, dritter Eintrag gewaehlt"),
     "about": (SRC, [HELP, DOWN_, DOWN_, DOWN_, DOWN_, 0x0d], "About (Menue File): Logo, Version und Hinweis"),
-    "debugger": (SRC, NAME + [ASM, DBG, STEP, STEP, STEP], "Debugger: Register, Disassemblierung, Quelltextzeile, Stapel, Speicher"),
+    "debugger": (SRC, NAME + [ASM] + [DOWN] * 9 + [BP, DBG, STEP, STEP, STEP], "Debugger: Register, Disassemblierung mit Haltepunkt-Markierung, Quelltextzeile, Stapel, Speicher"),
 }
 if _projekt(): SCENES["projekt"] = (_projekt(), [DOWN] * 30, "Voller Bildschirm: 50 Zeilen mit Quelltext (jumprun)")
 

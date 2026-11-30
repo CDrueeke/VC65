@@ -158,12 +158,12 @@ def main():
     if prg is None or n["out"] != prg[2:]: problems.append(f"Bytes {n['out'].hex()} statt {prg[2:].hex() if prg else None}")
     print("ok   " if not problems else "DIFF ", "ausrichten", "; ".join(problems))
     bad += 1 if problems else 0
-    # automatische Pruefung bei Zeilenwechsel nach einer Aenderung (Leerzeichen tippen, Pfeil ab): uebersetzt still, kein Cursorsprung
+    # automatische Pruefung bei Ruhe nach einer Aenderung (Leerzeichen tippen, Pfeil ab, Ruhe = $FE): uebersetzt still, kein Cursorsprung
     for name, body, ok in (("auto_ok", ".org $2000\n nop\n rts\n", True), ("auto_fehler", ".org $2000\n nop\n foo\n rts\n", False)):
         mp = os.path.join(ROOT, "build", "ide_" + name + ".asm")
         open(mp, "w").write(body)
         prg, errs = vcc_result(mp)
-        n = run(body.encode(), [0x20, DOWN], chrome=True)
+        n = run(body.encode(), [0x20, DOWN, 0xfe], chrome=True)
         problems = []
         if ok and (prg is None or n["out"] != prg[2:]): problems.append(f"Bytes {n['out'].hex()}")
         if not ok and n["olen"] != 0: problems.append("Ausgabe trotz Fehler")
@@ -173,6 +173,59 @@ def main():
         if n["curline"] != 2: problems.append(f"Cursorzeile {n['curline']} (Sprung?)")
         print("ok   " if not problems else "DIFF ", name, "; ".join(problems))
         bad += 1 if problems else 0
+    # Pruefung bei Ruhe in grossen Texten (ab 16 KB): nur die Zeile der Aenderung wird geprueft (Syntaxfehler), ohne Cursorsprung und ohne die Listen
+    # zu veraendern; unbekannte Symbole (E202) und Zustandsfehler werden nicht gemeldet.
+    big = " nop\n" * 4200
+    for name, line, want in (("zeilenpruefung_fehler", " foo", "E205 line 1 col"), ("zeilenpruefung_ok", " nop", ""),
+                             ("zeilenpruefung_symbol", " lda nirgends", ""), ("zeilenpruefung_adressart", " lda #1,x", "E201 line 1 col")):
+        body = line + "\n.org $2000\n" + big + " rts\n"       # Zeile 1: ASM meldet dort einen Fehler (Cursor auf Zeile 1)
+        n = run(body.encode(), [0x05, 0x20, 0xfe], chrome=True)
+        problems = []
+        if want and not n["msg"].startswith(want): problems.append(f"Meldung {n['msg']!r} statt {want!r}")
+        if not want and n["msg"].strip(): problems.append(f"Meldung {n['msg']!r} statt keiner")
+        if n["curline"] != 1: problems.append(f"Cursorzeile {n['curline']} (Sprung?)")
+        print("ok   " if not problems else "DIFF ", name, "; ".join(problems))
+        bad += 1 if problems else 0
+    # Haltepunkt im Editor sichtbar: Strg+G in Zeile 2 setzt einen roten Stern (Bildschirmcode $2A) in Spalte 4 der Zeile; eine Textaenderung loescht ihn
+    body = ".org $2000\n nop\n nop\n rts\n"
+    for name, keys, want in (("haltepunkt_sichtbar", [0x05, DOWN, 0x07], "2"), ("haltepunkt_weg_nach_aenderung", [0x05, DOWN, 0x07, 0x20], None)):
+        n = run(body.encode(), keys, chrome=True)
+        sc = n["screen"]
+        found = ["".join(chr(c + 48 - 0x30) if 0x30 <= c <= 0x39 else " " for c in sc[r * 80:r * 80 + 4]).strip() for r in range(25) if sc[r * 80 + 4] == 0x2a]
+        ok = (found == [want]) if want else (found == [])
+        print("ok   " if ok else "DIFF ", name, found)
+        bad += 0 if ok else 1
+    # Haertung: ein zu grosses Overlay VC65D (hier 1500 Byte mehr als in den Bereich $E000..$F4FF passen) wird abgelehnt ("File VC65D missing"), statt
+    # VC65T dahinter zu ueberschreiben; danach gilt kein Overlay als geladen (Flags in ov_get zurueckgesetzt)
+    import build_ide as BI
+    orig = BI.build_overlay
+    def padded(vs, outdir):
+        pth = orig(vs, outdir); d = open(pth, "rb").read(); open(pth, "wb").write(d + bytes(1500)); return pth
+    BI.build_overlay = padded
+    try:
+        n = run(b".org $2001\n.basicstub start\nstart: lda #1\n rts\n", [0x05, 0x04], chrome=True)
+    finally:
+        BI.build_overlay = orig
+    ok = n["msg"] == "File VC65D missing"
+    print("ok   " if ok else "DIFF ", "overlay_zu_gross", repr(n["msg"]))
+    bad += 0 if ok else 1
+    # Hinweise bei langen Vorgaengen (ide_busy): die Meldung "... please wait" erscheint, solange der Vorgang laeuft, und ist danach weg bzw. ersetzt.
+    # Pruefung bei Ruhe in einem Text ueber 2 KB: kein stehengebliebenes "Checking ..." in der Statuszeile
+    big3 = (".org $2000\n" + " nop\n" * 700 + " rts\n").encode()
+    n = run(big3, [0x20, 0xfe], chrome=True)
+    ok = "Checking" not in n["msg"]
+    print("ok   " if ok else "DIFF ", "hinweis_pruefung_weg", repr(n["msg"]))
+    bad += 0 if ok else 1
+    n = run(b".org $2000\n nop\n rts\n", [0xfd], chrome=True)     # blinkender Kasten in der Bildmitte (Zeilen 11 bis 13 des 25-Zeilen-Testbildes), Blinkattribut $10
+    mid = [scr2txt(n["screen"][r * 80:r * 80 + 80]) for r in range(9, 15)]
+    ok = any("Saving file ... please wait" in l for l in mid)
+    print("ok   " if ok else "DIFF ", "hinweis_erscheint_mitte", [l.strip() for l in mid if l.strip()])
+    bad += 0 if ok else 1
+    # Ausrichten (Menue Edit > Align all): danach keine stehengebliebene Meldung "Aligning ..."
+    n = run(b".org $2000\n nop\n   lda #1\n rts\n", [HELP, RIGHT] + [DOWN] * 7 + [RET], chrome=True)
+    ok = "Aligning" not in n["msg"]
+    print("ok   " if ok else "DIFF ", "hinweis_ausrichten_weg", repr(n["msg"]))
+    bad += 0 if ok else 1
     # Marken und Label-Sprung ueber das Menue (Suchen: Label suchen / Marke setzen / Marke anspringen)
     UP = 0x91
     body = ".org $2000\nstart:\n nop\nloop: nop\n bne loop\n rts\n"
@@ -221,6 +274,19 @@ def main():
     if n["msg"] != "Program ended": problems.append("Meldung " + n["msg"])
     print("ok   " if not problems else "DIFF ", "start", "; ".join(problems))
     bad += 1 if problems else 0
+    # STOP bei ungespeicherten Aenderungen fragt zurueck (zweites STOP beendet), ohne Aenderungen beendet es sofort; ESC bricht eine Eingabezeile ab
+    n = run(b" nop\n", [0x20, 0x03], chrome=True)
+    ok = n["msg"].startswith("Unsaved")
+    print("ok   " if ok else "DIFF ", "stop_rueckfrage", repr(n["msg"])); bad += 0 if ok else 1
+    n = run(b" nop\n", [0x20, 0x03, 0x03, 0x20], chrome=True)    # nach dem zweiten STOP wird die letzte Taste nicht mehr gelesen
+    ok = n["cur"] == 1
+    print("ok   " if ok else "DIFF ", "stop_zweimal_beendet", n["cur"]); bad += 0 if ok else 1
+    n = run(b" nop\n", [0x03], chrome=True)
+    ok = n["msg"] == ""
+    print("ok   " if ok else "DIFF ", "stop_sauber_beendet", repr(n["msg"])); bad += 0 if ok else 1
+    n = run(b"x\n", [0x85, 0x1b, 0x41], chrome=True)     # F1 (Suchen), ESC, dann Zeichen A: muss im Text landen, nicht in der Eingabezeile
+    ok = n["cur"] == 1
+    print("ok   " if ok else "DIFF ", "esc_bricht_eingabe_ab", n["cur"]); bad += 0 if ok else 1
     sys.exit(1 if bad else 0)
 
 

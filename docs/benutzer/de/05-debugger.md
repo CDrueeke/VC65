@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 5 Debugger
 
-Englische Fassung: [../en/05-debugger.md](../en/05-debugger.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.1-Alpha.
+Englische Fassung: [../en/05-debugger.md](../en/05-debugger.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.2-Alpha.
 
 > **Hinweis:** Der Debugger ist nur im Emulator Xemu getestet. Die Wege über `BRK` und KERNAL, die Tasten, die Bildschirmumschaltung und die Notfalltaste sind am echten Gerät ungeprüft. Die Tasten sind vorläufig.
 
@@ -12,7 +12,7 @@ Der Debugger liegt in der Datei `VC65D` auf der Systemdisk (Laufwerk 8). Er wird
 ## Haltepunkte setzen
 
 1. Mit **Strg+E** übersetzen.
-2. Den Cursor in die gewünschte Zeile stellen und **Strg+G** drücken. Die Zeile bekommt einen Haltepunkt (Meldung `Breakpoint set`); noch einmal Strg+G entfernt ihn (`Breakpoint removed`).
+2. Den Cursor in die gewünschte Zeile stellen und **Strg+G** drücken. Die Zeile bekommt einen Haltepunkt (Meldung `Breakpoint set`) und wird im Editor markiert: rotes `*` hinter der Zeilennummer, Zeilennummer rot hinterlegt; noch einmal Strg+G entfernt ihn (`Breakpoint removed`).
 
 Die Adresse stammt aus der Zeilentabelle des letzten Übersetzens. Hat sich der Text seitdem geändert, meldet die IDE `Assemble first`. Hat die Zeile keine Ausgabe, meldet sie `No output here`. Zu viele Haltepunkte: `Too many breakpoints`.
 
@@ -28,7 +28,7 @@ Die Adresse stammt aus der Zeilentabelle des letzten Übersetzens. Hat sich der 
 | 1 | Register A X Y Z B SP PC |
 | 2 | Q (Z Y X A) und Flags |
 | 4 | Beschriftung `Commands:` |
-| 5 bis 14 | Disassemblierung ab PC |
+| 5 bis 14 | Disassemblierung ab PC; in Spalte 0 steht `>` am PC und `*` (rot) an jeder Adresse mit Haltepunkt; die PC-Zeile ist farbig hinterlegt |
 | 16 | Quelltextzeile (`L 11: …`, ohne Zeilenangabe `(no line info)`) |
 | 18 | Stapel (`Stack: …`) |
 | 20 bis 23 | Speicher |
@@ -52,6 +52,8 @@ Der Debugger ist wie die IDE **nur englisch** (Titel, `Commands:`, Tastenhilfe, 
 Läuft das Programm in einer Endlosschleife, bringt die **RESTORE-Taste** den Debugger zurück (`interrupted (emergency key) at $xxxx`). Siehe [Kapitel 4](04-bauen-und-starten.md#notfalltaste-restore).
 
 ## Grenzen
+
+Ausführlich, mit Speicheraufteilung und Verhalten bei IRQ und NMI: [Kapitel 13](13-speicher-und-debugger.md).
 
 - Keine Beobachtungen und Datenhaltepunkte.
 - Kein Haltepunkt im ROM-Bereich ab `$C000`. Ein `JSR` in diesen Bereich läuft durch. Steht der Programmzähler im ROM, kann man weiter, aber nicht schrittweise gehen.

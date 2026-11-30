@@ -11,7 +11,7 @@ ROOT = asmtest.ROOT
 
 
 ZIP_ROOT_FILES = ["LICENSE", "LICENSING.md", "THIRD-PARTY-NOTICES.md", "README.md", "CHANGELOG.md"]
-READ_ME = """VC65 {ver} (Vorabversion, nur im Emulator Xemu getestet)
+READ_ME = """VC65 {ver} (Vorabversion, im Emulator Xemu getestet, erster Durchlauf von Hand am echten MEGA65)
 =======================================================
 Inhalt:
   VC65-{ver}.d81            Boot-Diskette (Laufwerk 8): VC65, Debugger, Werkzeuge, Systemdateien
@@ -106,7 +106,7 @@ def main():
         for p in (d81, ex, zp): f.write(f"{hashlib.sha256(open(p, 'rb').read()).hexdigest()}  {os.path.basename(p)}\n")
     with open(os.path.join(out, "doku-anhaenge", "SHA256SUMS-doku.txt"), "w") as f:      # eigene Summendatei fuer die Doku-Anhaenge, wie bei VintageCoder
         for p in docs: f.write(f"{hashlib.sha256(open(p, 'rb').read()).hexdigest()}  {os.path.basename(p)}\n")
-    open(os.path.join(out, "BUILD.txt"), "w").write(f"VC65 {ver}\nQuelle: Commit {commit}\nNur im Emulator Xemu getestet, am echten MEGA65 ungeprueft.\n")
+    open(os.path.join(out, "BUILD.txt"), "w").write(f"VC65 {ver}\nQuelle: Commit {commit}\nIm Emulator Xemu getestet, erster Durchlauf von Hand am echten MEGA65 (R6, Core 0.97.2, ROM V920413).\n")
     print(f"Fertig: {d81} und {ex} (Commit {commit})")
 
 

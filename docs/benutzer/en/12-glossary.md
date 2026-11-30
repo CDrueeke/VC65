@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 12 Glossary
 
-German version: [../de/12-glossar.md](../de/12-glossar.md). Back to the [overview](README.md). Prerelease 0.1.1-Alpha.
+German version: [../de/12-glossar.md](../de/12-glossar.md). Back to the [overview](README.md). Prerelease 0.1.2-Alpha.
 
 Terms used in the manual, in alphabetical order.
 
@@ -12,7 +12,7 @@ Terms used in the manual, in alphabetical order.
 | **Anonymous label** | A label without a name: `-` and `+` (also `--`, `++`). `bne -` branches back to the nearest `-` label, `beq +` forward to the nearest `+` label. |
 | **Assembler** | A program that translates source text made of instruction names (mnemonics) into machine code. In VC65 with **Ctrl+E**. |
 | **B register** | Base page register of the 45GS02. When programs start it is 0; change it only deliberately. |
-| **Bank** | A memory area of 64 KB. VC65 runs in bank 4; your test program runs in bank 0. |
+| **Bank** | A memory area of 64 KB. VC65 runs in bank 4; your test program runs in bank 0. Layout: [chapter 13](13-memory-and-debugger.md). |
 | **BASIC stub** | A BASIC line `10 SYS <address>` at the start of a program, created with `.basicstub`, so that the program starts with `RUN`. |
 | **Boot D81** | The disk with VC65, the debugger, the tools and the system files (drive 8). |
 | **Breakpoint** | A place in the program where the debugger stops (**Ctrl+G**). |

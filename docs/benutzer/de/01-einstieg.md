@@ -3,7 +3,7 @@
 
 Englische Fassung: [../en/01-getting-started.md](../en/01-getting-started.md). Zurück zur [Übersicht](README.md).
 
-Dieses Handbuch beschreibt die **Vorabversion 0.1.1-Alpha** von VC65. Vieles ist bisher nur im Emulator Xemu getestet; der Abschnitt [Stand und Grenzen](#stand-und-grenzen) nennt, was am echten Gerät noch nicht geprüft ist.
+Dieses Handbuch beschreibt die **Vorabversion 0.1.2-Alpha** von VC65. Vieles ist bisher nur im Emulator Xemu getestet, ein erster Durchlauf von Hand lief am echten MEGA65; der Abschnitt [Stand und Grenzen](#stand-und-grenzen) nennt, was am echten Gerät noch nicht geprüft ist.
 
 ## Was ist VC65
 
@@ -70,12 +70,12 @@ Das Projektlaufwerk ist anfangs 8. **Strg+A** schaltet zwischen 8 und 9 um (Meld
 
 ## Stand und Grenzen
 
-**Vorabversion 0.1.1-Alpha.** Alles in VC65 läuft im Emulator **Xemu** und besteht dort die Tests. Am **echten MEGA65 ist nichts davon vollständig geprüft**. Das Handbuch kennzeichnet die Punkte, die besonders offen sind, mit dem Hinweis „nur im Emulator Xemu getestet, am echten Gerät ungeprüft“:
+**Vorabversion 0.1.2-Alpha.** Alles in VC65 läuft im Emulator **Xemu** und besteht dort die Tests. Am echten MEGA65 (R6, Core 0.97.2, ROM V920413) wurde ein erster Durchlauf von Hand gemacht: Start, Editor, Menü, Laden, Bauen, Starten, RESTORE, Debugger und Beenden laufen; die bekannten Mängel stehen in [Kapitel 10](10-fehlersuche.md). Am **echten MEGA65 ist aber nicht alles vollständig geprüft**. Das Handbuch kennzeichnet die Punkte, die besonders offen sind, mit dem Hinweis „nur im Emulator Xemu getestet, am echten Gerät ungeprüft“:
 
 - die **HELP-Taste** (Tastencode `$84`) und damit das **Menü** mit allen Menüpunkten, ebenso die **ESC-Taste** und die Funktionstasten (VC65 schaltet die Funktionstasten-Belegung des KERNAL beim Start ab),
 - das **50-Zeilen-Bild** mit Kopfzeilen, Probleme-Leiste und Farben,
 - das **Laden der Datei `VC65T`** beim Start,
-- die **automatische Prüfung** bei Zeilenwechsel (Geschwindigkeit),
+- die **automatische Prüfung** bei Ruhe (Geschwindigkeit),
 - **zwei D81** (Systemdisk und Projektlaufwerk) und das Umschalten mit Strg+A,
 - die **Notfalltaste RESTORE**,
 - die Tasten des Debuggers und die Wege über `BRK` und KERNAL,

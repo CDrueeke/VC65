@@ -3,7 +3,7 @@
 
 Englische Fassung: [../en/README.md](../en/README.md). Beide Fassungen tragen denselben Kapitelaufbau und denselben Inhalt.
 
-**Stand: Vorabversion 0.1.1-Alpha.** VC65 ist im Alpha-Stadium. Alles ist bisher im Emulator Xemu getestet, nichts davon am echten MEGA65; die einzelnen Kapitel kennzeichnen, was besonders offen ist. Tastenbelegungen sind vorläufig. Beginnen Sie mit [Kapitel 1](01-einstieg.md), dort steht auch der Abschnitt „Stand und Grenzen“.
+**Stand: Vorabversion 0.1.2-Alpha.** VC65 ist im Alpha-Stadium. Alles ist im Emulator Xemu getestet; am echten MEGA65 (R6, Core 0.97.2, ROM V920413) lief ein erster Durchlauf von Hand, bekannte Mängel stehen in Kapitel 10; die einzelnen Kapitel kennzeichnen, was besonders offen ist. Tastenbelegungen sind vorläufig. Beginnen Sie mit [Kapitel 1](01-einstieg.md), dort steht auch der Abschnitt „Stand und Grenzen“.
 
 | Kapitel | Inhalt | Stand |
 |---|---|---|
@@ -19,6 +19,7 @@ Englische Fassung: [../en/README.md](../en/README.md). Beide Fassungen tragen de
 | [10 Fehlersuche und häufige Fragen](10-fehlersuche.md) | Probleme beim Starten, Laden, Übersetzen, Starten und Debuggen mit Abhilfe | geschrieben (Alpha) |
 | [11 Fehler- und Warnungscodes](11-fehlercodes.md) | alle Codes des Assemblers mit Ursachen | geschrieben (Alpha) |
 | [12 Glossar](12-glossar.md) | Begriffe von A bis Z | geschrieben (Alpha) |
+| [13 Speicheraufteilung und Debugger-Grenzen](13-speicher-und-debugger.md) | Banks, was Ihr Programm darf und nicht darf, wann der Debugger funktioniert (IRQ, NMI, ROM) | geschrieben (Alpha), nur Xemu |
 | Lizenz und freie Nutzung | Ausgaben, Sprache und Formate frei; GPL für VC65 selbst | Quelle: [LICENSING.md](../../../LICENSING.md) |
 
 Noch nicht beschrieben: Einstellungen (Anzeige, Tastenbelegung; die Sprache des Programms ist fest Englisch).

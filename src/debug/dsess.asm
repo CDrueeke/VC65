@@ -49,6 +49,7 @@ dg_go:  lda #$00
         jsr dbg_ins                 ; alle BRK in den Programmspeicher schreiben
         jsr dv_start                ; VIC-Zustand der IDE merken, Abzug fuer den Debuggerbildschirm
         jsr dv_std                  ; das Programm im Standardzustand des VIC-IV starten (wie bei Strg+R, siehe dvid.asm)
+        jsr ide_kinit               ; IOINIT/SCINIT wie beim Kaltstart von BASIC (sonst bleibt am echten MEGA65 R6 ein roter Streifen am linken Rand)
         jsr krun                    ; kehrt erst beim Halt (BRK/NMI) oder Programmende zurueck
 dsl:    lda kr_trap                 ; Schleifenkopf, auch Ruecksprungziel hinter "jsr dsr": 0 = Programm beendet
         bne ds_s

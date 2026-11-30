@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 12 Glossar
 
-Englische Fassung: [../en/12-glossary.md](../en/12-glossary.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.1-Alpha.
+Englische Fassung: [../en/12-glossary.md](../en/12-glossary.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.2-Alpha.
 
 Begriffe, die im Handbuch vorkommen, in alphabetischer Reihenfolge.
 
@@ -12,7 +12,7 @@ Begriffe, die im Handbuch vorkommen, in alphabetischer Reihenfolge.
 | **Anonyme Marke** | Marke ohne Namen: `-` und `+` (auch `--`, `++`). `bne -` springt zurück zur nächsten `-`-Marke, `beq +` vorwärts zur nächsten `+`-Marke. |
 | **Assembler** | Programm, das Quelltext aus Befehlsnamen (Mnemoniks) in Maschinencode übersetzt. In VC65 mit **Strg+E**. |
 | **B-Register** | Basisseitenregister des 45GS02. Beim Start von Programmen ist es 0; verändern Sie es nur bewusst. |
-| **Bank** | Ein Speicherbereich von 64 KB. VC65 läuft in Bank 4; Ihr Testprogramm läuft in Bank 0. |
+| **Bank** | Ein Speicherbereich von 64 KB. VC65 läuft in Bank 4; Ihr Testprogramm läuft in Bank 0. Aufteilung: [Kapitel 13](13-speicher-und-debugger.md). |
 | **BASIC-Stub** | Eine BASIC-Zeile `10 SYS <Adresse>` am Programmanfang, erzeugt mit `.basicstub`, damit das Programm mit `RUN` startet. |
 | **Boot-D81** | Die Diskette mit VC65, dem Debugger, den Werkzeugen und den Systemdateien (Laufwerk 8). |
 | **Chip-Symbole** | Namen für die Chip-Register des MEGA65, zum Beispiel `vic2.border` für `$D020`. Sie stehen in `MEG.CHIPS`. |

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 7 Referenz
 
-Englische Fassung: [../en/07-reference.md](../en/07-reference.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.1-Alpha.
+Englische Fassung: [../en/07-reference.md](../en/07-reference.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.2-Alpha.
 
 > **Hinweis:** Alle Tastencodes sind vorläufig und am echten MEGA65 ungeprüft; die HELP-Taste (`$84`), ESC, die Funktionstasten (VC65 schaltet die Funktionstasten-Belegung des KERNAL beim Start ab) und das Menü sind nur im Emulator Xemu getestet.
 
@@ -9,7 +9,7 @@ Englische Fassung: [../en/07-reference.md](../en/07-reference.md). Zurück zur [
 
 | Taste | Tastencode | Wirkung |
 |---|---|---|
-| STOP | `$03` | VC65 beenden (in Eingabezeilen und im Menü: abbrechen) |
+| STOP | `$03` | VC65 beenden, bei ungespeicherten Änderungen erst nach Rückfrage (zweites STOP); in Eingabezeilen und im Menü: abbrechen (in Eingabezeilen auch ESC und HELP) |
 | F1 | `$85` | Suchen (Eingabezeile) |
 | F2 | `$89` | weitersuchen |
 | F3 | `$86` | Gehe zu Zeile (Eingabezeile) |

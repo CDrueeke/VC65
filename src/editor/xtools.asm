@@ -306,48 +306,13 @@ xd_x:   .byte 0
 xo_busy:
         ldx #<xb_s1                 ; Text "Loading file ..."
         ldy #>xb_s1
-        bne xb_go
+        jmp ch_busybox              ; derselbe Kasten wie bei den Hinweisen "... please wait" (chrome.asm), damit keine Reste uebrig bleiben
 xo_build:
         ldx #<xb_s2                 ; Text "Building ..." (Strg+E)
         ldy #>xb_s2
-xb_go:  stx xb_tl
-        sty xb_th
-        lda ed_rows                 ; erste Zeile des Kastens = Bildmitte - 1
-        lsr
-        sec
-        sbc #$01
-        sta xb_r
-        lda #$00
-        sta xb_i
-xb_l:   lda xb_r
-        clc
-        adc xb_i
-        jsr ch_rowp                 ; Zeile waehlen (Inhalt bleibt), EA = Attribute, ET+2 = Zeilenanfang im Bild (chrome.asm)
-        lda #$1c                    ; Startspalte 28 ((80 - 24) / 2)
-        sta ch_c
-        ldx #<xb_s0
-        ldy #>xb_s0
-        lda xb_i
-        cmp #$01
-        bne xb_a
-        ldx xb_tl                   ; mittlere Zeile: Text, umgekehrt und blinkend
-        ldy xb_th
-        lda #COL_TEXT | SELF | $10  ; $10 = Attribut Blinken im Farb-RAM-Byte (Bit 4); SELF = umgekehrt
-        bne xb_p
-xb_a:   lda #COL_BAR                ; obere und untere Zeile: Rahmen in der Farbe der Leiste
-xb_p:   jsr ch_put
-        inc xb_i
-        lda xb_i
-        cmp #$03
-        bne xb_l
-        rts
-xb_r:   .byte 0
-xb_i:   .byte 0
-xb_tl:  .byte 0
-xb_th:  .byte 0
-xb_s0:  .byte "+----------------------+", 0
-xb_s1:  .byte "    Loading file ...    ", 0
-xb_s2:  .byte "      Building ...      ", 0
+        jmp ch_busybox
+xb_s1:  .byte "Loading file ...", 0
+xb_s2:  .byte "Building ...", 0
 .else
 xo_busy: rts
 xo_build: rts
@@ -366,14 +331,19 @@ xo_build: rts
 xo_thapply:
         lda #$00
         beq xt_go
+xo_palstd:
+        lda #$01                    ; nur Palette: wie xo_threst ab xt_go, ohne VIC-Register
+        jmp xt_go
 xo_threst:
         jsr xo_vsave                ; vor einem Testprogramm: VIC-IV-Register der IDE merken (xo_vrest stellt sie danach wieder her)
-        lda #$01                    ; und das Programm im Standardzustand starten (Bildschirm 25 Zeilen bei $0800 wie von BASIC): nicht auf die
+        lda #$01                    ; ERST die Standardpalette, DANN die Register: umgekehrt (Register, dann Palette) blieb am echten MEGA65 R6 ein
+        jsr xt_go                   ; roter senkrechter Streifen am linken Rand stehen (Geraetetest 2026-11-28, Versuche VCS1/2/3)
+        lda #$01                    ; das Programm im Standardzustand starten (Bildschirm 25 Zeilen bei $0800 wie von BASIC): nicht auf die
         sta xv_pg                   ; "heissen" Register verlassen, ein aelteres Xemu setzt Zeiger und Zeilenzahl dabei nicht zurueck
         jsr xo_vrest
         lda #$00
         sta xv_pg
-        lda #$01
+        rts
 xt_go:  sta xt_m
         lda #$00
         sta E2
@@ -648,7 +618,7 @@ lg_tab: .byte 17, 17, 17, 17, 17, 10, 4            ; V
         .byte 14, 17, 16, 16, 16, 17, 14            ; C
         .byte 6, 8, 16, 30, 17, 17, 14              ; 6
         .byte 31, 16, 30, 1, 1, 17, 14              ; 5
-lg_s1:  .byte "VC65 0.1.1-alpha", 0
+lg_s1:  .byte "VC65 0.1.2-alpha", 0
 lg_s2:  .byte "Native development environment for the MEGA65", 0
 lg_s3:  .byte "Press any key", 0
 .else

@@ -311,6 +311,11 @@ lr_ll_done:
         jsr KCLOSE
         lda ldb
         tab
+.ifdef ED_SCRPHYS                   ; 50-Zeilen-IDE: der Diskzugriff (Hypervisor) hat SCRNPTR verstellt, sonst zeigt das Bild waehrend des ganzen Baus Speichermuell
+        phz
+        jsr disp_vic
+        plz
+.endif
         jmp ll_entry                ; Carry loescht und rts erledigt ll_entry
 ll_fail0:                           ; Fehlerausgang: Kanal und Datei freigeben, B zurueck, Carry gesetzt
         jsr KCLRCHN
@@ -318,6 +323,11 @@ ll_fail0:                           ; Fehlerausgang: Kanal und Datei freigeben, 
         jsr KCLOSE
         lda ldb
         tab
+.ifdef ED_SCRPHYS
+        phz
+        jsr disp_vic
+        plz
+.endif
         sec
         rts
 ; Eintrag schreiben: Namenslaenge, Name, Laenge, (Daten stehen schon), 0, 0

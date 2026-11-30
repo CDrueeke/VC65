@@ -28,3 +28,6 @@ Windows und Eigner kennen die Tastenfolge nicht mehr; der Fehler ist nun selbst 
 - **Fix-Vorschlag (noch nicht umgesetzt):** in `ds_fin` (und beim Start in `ide_debug` vor `dbg_ins`) die Markierungen löschen: Bit 7 aller Einträge zurücksetzen, Zwischenhaltepunkte freigeben, ohne Speicher zu schreiben. Danach Test in `tools/dbgtest.py` aufnehmen.
 
 **Umgesetzt (2026-11-25, lokal auf `naechstes-release`, Wort des Eigners):** (a) `ide_asm` löscht alle Haltepunkte des Benutzers, wenn sich der Text seit dem letzten Übersetzen geändert hat (sie sind Adressen und lagen sonst mitten in Befehlen: eigentliche Ursache des Entgleisens, in der Nachstellung allein dafür verantwortlich); (b) `ds_fin` ruft `dbg_rem` (Programmende: Markierungen Bit 7 weg, Originale zurück). Regressionstest „reste nach programmende" in `tools/dbgtest.py` (schlug vorher mit `$ff8b`/`brk` fehl). `dbgtest.py` und `idetest.py` vollständig grün. Der Fix (b) allein genügte nicht. Folge für Anwender: Haltepunkte gelten nur für den Stand des Textes, der zuletzt übersetzt wurde.
+
+## 5 Idee: Bedingte Haltepunkte
+Siehe [vorschlag-bedingte-haltepunkte.md](vorschlag-bedingte-haltepunkte.md) (Stufen, Platzbedarf, Empfehlung). Noch nicht beschlossen.

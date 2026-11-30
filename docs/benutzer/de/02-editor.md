@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 # 2 Editor
 
-Englische Fassung: [../en/02-editor.md](../en/02-editor.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.1-Alpha.
+Englische Fassung: [../en/02-editor.md](../en/02-editor.md). Zurück zur [Übersicht](README.md). Vorabversion 0.1.2-Alpha.
 
 > **Hinweis:** Alle Tastencodes sind vorläufig. Der Editor ist nur im Emulator Xemu getestet, am echten Gerät ungeprüft. Das gilt besonders für die HELP-Taste (Code `$84`), das Menü und das 50-Zeilen-Bild.
 
@@ -15,11 +15,11 @@ Der Editor zeigt 80 × 50 Zeichen. Von oben nach unten:
 |---|---|
 | 0 | **Befehlsleiste** (hellblau): `VC65  File  Edit  Search  Build  Debug` und rechts `ESC or HELP: Menu` |
 | 1 | **Dateizeile**: Name der Datei (oder `(no name)`) und rechts das Projektlaufwerk |
-| 2 bis … | **Text** mit fünf Spalten Zeilennummern und einem senkrechten Strich dahinter |
+| 2 bis … | **Text** mit vier Stellen Zeilennummer; die fünfte Spalte zeigt einen senkrechten Strich, in der Cursorzeile `>` und bei einem Haltepunkt `*` |
 | 4 Zeilen | **Probleme-Leiste**: Kopf `Problems` und bis zu drei Einträge des letzten Übersetzens |
 | letzte | **Statuszeile**: Meldungen und Eingabezeilen; rechts die Cursorposition `L nnnn C nnnn` (L = Zeile, C = Spalte) |
 
-Die Cursorzeile trägt ein `>` und eine gelbe Zeilennummer. Eine Auswahl wird umgekehrt dargestellt. Der Text wird beim Eintippen eingefärbt: Kommentare, Text, Zahlen, Direktiven, Marken (Labels) und Befehle haben je eine eigene Farbe.
+Die Cursorzeile trägt ein `>` und eine gelbe Zeilennummer. Eine Zeile mit **Haltepunkt** (Strg+G, siehe [Kapitel 5](05-debugger.md)) trägt ein rotes `*` hinter der Zeilennummer und eine rot hinterlegte Zeilennummer. Ändern Sie den Text, entfallen alle Haltepunkte und damit die Markierungen. Eine Auswahl wird umgekehrt dargestellt. Der Text wird beim Eintippen eingefärbt: Kommentare, Text, Zahlen, Direktiven, Marken (Labels) und Befehle haben je eine eigene Farbe.
 
 Zeilen mit Fehlern werden **rot** gefärbt (höchstens 16 Zeilen). In der Probleme-Leiste stehen Fehler rot (zum Beispiel `E205 line 10 col 13`) und Warnungen gelb (`W206 …`); ohne Einträge steht dort `No problems`. Mehr dazu in [Kapitel 4](04-bauen-und-starten.md).
 
@@ -54,7 +54,7 @@ Die Tabelle zeigt die Tasten des Editors. Befehle zu Bauen, Starten und Debugger
 | Strg+K (`$0B`) | Datei speichern |
 | Strg+A (`$01`) | Projektlaufwerk 8 / 9 |
 | ESC / HELP (`$84`) | Menü öffnen (ESC schließt es auch) |
-| STOP | VC65 beenden |
+| STOP (auch Strg+C, beide Code `$03`) | VC65 beenden; bei ungespeicherten Änderungen erscheint zuerst `Unsaved changes: press STOP again to quit`, ein zweites STOP beendet, jede andere Taste setzt fort. Nach dem Beenden steht in BASIC `VC65 ENDED.` |
 
 ## Auswahl, Kopieren, Rückgängig
 
@@ -68,7 +68,7 @@ Die Tabelle zeigt die Tasten des Editors. Befehle zu Bauen, Starten und Debugger
 
 ## Suchen, Ersetzen, Gehe zu
 
-**Suchen (F1):** In der Statuszeile erscheint `Find:  …` mit dem letzten Muster zum Bearbeiten (höchstens 32 Zeichen). Return übernimmt, STOP bricht ab. Gesucht wird ab dem Cursor und umbrechend über das Textende; Groß- und Kleinschreibung zählt nicht. Bei einem Treffer steht der Cursor darauf; sonst bleibt er, wo er war. **F2** sucht weiter, **F4** rückwärts.
+**Suchen (F1):** In der Statuszeile erscheint `Find:  …` mit dem letzten Muster zum Bearbeiten (höchstens 32 Zeichen). Return übernimmt, STOP oder ESC bricht ab. Gesucht wird ab dem Cursor und umbrechend über das Textende; Groß- und Kleinschreibung zählt nicht. Bei einem Treffer steht der Cursor darauf; sonst bleibt er, wo er war. **F2** sucht weiter, **F4** rückwärts.
 
 **Ersetzen (Menü Search > Replace):** Zwei Eingabezeilen, `Find:` und `Replace`. Ersetzt werden **alle Treffer ab dem Cursor bis zum Textende** (ohne Umbruch, Groß- und Kleinschreibung egal). Die Meldung lautet `n replaced`. Jeder Ersatz lässt sich Schritt für Schritt mit Rückgängig zurücknehmen.
 
@@ -108,7 +108,7 @@ Die Taste **ESC** oder **HELP** öffnet ein Menü mit Aufklappfeldern. **Links/r
 
 ## Laden und Speichern
 
-**Laden (Strg+O)** und **Speichern (Strg+K)** öffnen die Eingabezeile `File:  …` mit dem zuletzt benutzten Namen. Return führt aus, STOP bricht ab.
+**Laden (Strg+O)** und **Speichern (Strg+K)** öffnen die Eingabezeile `File:  …` mit dem zuletzt benutzten Namen. Return führt aus, STOP oder ESC bricht ab.
 
 - Nur Dateinamen ohne Ordner, höchstens 16 Zeichen; beim Laden gehört die Endung zum Namen (zum Beispiel `hello.asm`); Kleinbuchstaben werden für das Laufwerk zu Großbuchstaben.
 - Die Dateien liegen auf dem **Projektlaufwerk** (8 oder 9, siehe [Kapitel 6](06-projekte-und-dateien.md)).
